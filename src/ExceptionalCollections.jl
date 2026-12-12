@@ -91,8 +91,7 @@ true
 """
 function is_exceptional_pair(E::CompletelyReducibleBundle, F::CompletelyReducibleBundle)
   # Ext^i(F, E) = H^i(F^∨ ⊗ E)
-  FvE = dual(F) ⊗ E
-  return iszero(cohomology(FvE))
+  return is_acyclic(dual(F) ⊗ E)
 end
 
 """

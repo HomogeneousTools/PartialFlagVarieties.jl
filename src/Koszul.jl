@@ -81,6 +81,8 @@ is_determined(H::Cohomology{AffineExpr}) = all(is_determined, H.entries)
 """Check whether the expression is identically zero."""
 is_zero_expr(e::AffineExpr) = e.constant == 0 && isempty(e.coeffs)
 
+Base.iszero(H::Cohomology{AffineExpr}) = all(is_zero_expr, H.entries)
+
 _determined_bigints(entries::Vector{AffineExpr}) = BigInt[e.constant for e in entries]
 
 _as_affine(v::Vector{AffineExpr}) = copy(v)

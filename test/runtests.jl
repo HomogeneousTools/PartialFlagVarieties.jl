@@ -882,6 +882,24 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test H3[0] == 35
   end
 
+  @testset "Cohomology: is_acyclic" begin
+    X = projective_space(1)
+    L = line_bundle(X, -1)
+    @test is_acyclic(L)
+    @test is_acyclic(L; characters=true)
+    @test !is_acyclic(structure_sheaf(X))
+    @test !is_acyclic(line_bundle(X, -2))
+
+    # The connecting map can cancel both groups, but its rank is unknown.
+    F = FilteredBundle(X, [line_bundle(X, -2), structure_sheaf(X)])
+    @test !is_determined(cohomology(F))
+    @test !is_acyclic(F)
+
+    Z = zero_locus(line_bundle(projective_space(2), 1))
+    @test is_acyclic(line_bundle(Z, -1))
+    @test !is_acyclic(structure_sheaf(Z))
+  end
+
   @testset "Cohomology: Euler characteristic" begin
     X = projective_space(4)
 

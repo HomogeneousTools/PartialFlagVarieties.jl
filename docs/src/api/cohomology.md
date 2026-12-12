@@ -45,6 +45,7 @@ invariant under the ambient group.
 ```@docs
 cohomology
 dimensions
+is_acyclic
 ```
 
 ## Derived invariants

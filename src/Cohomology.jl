@@ -11,7 +11,7 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 
 export Cohomology
-export cohomology, dimensions
+export cohomology, dimensions, is_acyclic
 export euler_characteristic, chi
 export hilbert_polynomial
 export borel_weil_bott
@@ -401,17 +401,43 @@ end
 @deprecate dimensions(E::CompletelyReducibleBundle) cohomology(E)
 
 # ═══════════════════════════════════════════════════════════════════════════════
-#  iszero
+#  Vanishing
 # ═══════════════════════════════════════════════════════════════════════════════
 
 """
     iszero(H::Cohomology) -> Bool
 
 Return `true` when all cohomology groups vanish.
+For symbolic dimensions, every entry must be identically zero.
 """
 Base.iszero(H::Cohomology{BigInt}) = all(iszero, H.entries)
 
 Base.iszero(H::Cohomology{<:WeylCharacter}) = all(χ -> isempty(χ.terms), H.entries)
+
+"""
+    is_acyclic(E::Bundle; kwargs...) -> Bool
+
+Check whether all cohomology groups of `E` vanish, including degree zero.
+This is shorthand for `iszero(cohomology(E))`. Keyword arguments are
+forwarded to [`cohomology`](@ref).
+
+If any dimension remains symbolic, `is_acyclic` returns `false`.
+Use `is_determined(cohomology(E))` to check whether all dimensions are known.
+
+# Examples
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> X = projective_space(2);
+
+julia> is_acyclic(line_bundle(X, -1))
+true
+
+julia> is_acyclic(structure_sheaf(X))
+false
+```
+"""
+is_acyclic(E::Bundle; kwargs...) = iszero(cohomology(E; kwargs...))
 
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Euler characteristic

@@ -43,6 +43,8 @@ chi(H)
 
 `cohomology(E)` returns dimensions by default; pass `characters=true` when you
 want the full ambient representation in each cohomology group.
+Use [`is_acyclic(E)`](@ref) to check whether all groups vanish, including
+degree zero. If you already have `H = cohomology(E)`, use `iszero(H)`.
 
 ## Build standard bundles
 
