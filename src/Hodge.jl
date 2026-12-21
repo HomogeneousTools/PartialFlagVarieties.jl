@@ -346,7 +346,9 @@ end
 
 Compute the Hodge diamond ``\\mathrm{h}^{p,q}(Z)`` for ``p, q = 0, \\ldots, \\dim Z``.
 
-For each row ``p \\le \\lfloor d/2 \\rfloor`` the conormal resolution of
+For complete intersections of hypersurfaces in projective space,
+the characteristic-zero formulas of Flenner give the full diamond.
+Otherwise, for each row ``p \\le \\lfloor d/2 \\rfloor`` the conormal resolution of
 ``\\Omega^p_Z`` is restricted to ``Z`` through the Koszul resolution and the
 long exact sequences are solved symbolically (see [`GradedConormal`](@ref)
 and [`FilteredConormal`](@ref)).
@@ -395,6 +397,11 @@ julia> h[2, 1]
 ```
 """
 function hodge_numbers(Z::ZeroLocus)
+  degrees = _complete_intersection_degrees(Z)
+  if !isnothing(degrees)
+    return OffsetMatrix(_complete_intersection_hodge(dimension(Z), degrees, 0), -1, -1)
+  end
+
   # A product Z = Z_1 × ⋯ × Z_k has Hodge diamond the Künneth convolution of the
   # factors', which pins entries the monolithic solver below leaves symbolic.
   if n_factors(Z) >= 2
@@ -959,9 +966,13 @@ Compute the twisted Hodge numbers ``\\mathrm{h}^q(Z, \\Omega^p_Z \\otimes \\math
 for the zero locus ``Z = Z(s) \\subset X = \\mathrm{G}/\\mathrm{P}`` and a line bundle ``\\mathcal{L}``
 on ``X``.
 
-Uses the conormal sequence to decompose ``\\Omega^p_Z`` into restrictions
-from the ambient variety, computes each piece via the Koszul resolution,
-and chains the results symbolically.
+For smooth complete intersections in projective space, all entries are
+determined by [Flenner's formulas](https://doi.org/10.1515/crll.1981.328.128)
+(1981, Sections 8.8–8.11) in characteristic zero.
+
+Otherwise the conormal sequence decomposes ``\\Omega^p_Z`` into restrictions
+from the ambient variety. The Koszul resolution computes each piece,
+and the long exact sequences combine the results symbolically.
 
 Returns a ``(d+1) \\times (d+1)`` matrix of `AffineExpr` entries where
 ``d = \\dim Z`` and entry ``[p, q] = \\mathrm{h}^q(Z, \\Omega^p_Z \\otimes \\mathcal{L}|_Z)``.
@@ -991,6 +1002,11 @@ julia> M[3, 0]
 function twisted_hodge_numbers(
   Z::ZeroLocus, L::CompletelyReducibleBundle
 )
+  degrees = _complete_intersection_degrees(Z)
+  if !isnothing(degrees) && variety(L) == ambient_variety(Z) && rank(L) == 1
+    M = _complete_intersection_hodge(dimension(Z), degrees, only(picard_degrees(L)))
+    return OffsetMatrix(M, -1, -1)
+  end
   M = _twisted_hodge_symbolic(Z, L, Ref(0))
   OffsetMatrix(_renumber_variables!(M), -1, -1)
 end
@@ -1020,6 +1036,13 @@ julia> M[0, 0]
 
 julia> M[1, 1]
 1
+
+julia> P = projective_space(5);
+
+julia> Z = zero_locus(2 * line_bundle(P, 2));
+
+julia> twisted_hodge_numbers(Z, 2)[2, 1]
+3
 ```
 """
 function twisted_hodge_numbers(Z::ZeroLocus, j::Integer)

@@ -1772,6 +1772,56 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test H0[3, 3] == 1
   end
 
+  @testset "Twisted Hodge numbers of complete intersections" begin
+    # Two quadrics in ℙ⁵. Reference values from Belmans and Glas,
+    # twisted-hodge-ci (doi:10.5281/zenodo.7006756).
+    P = projective_space(5)
+    Z = zero_locus(2 * line_bundle(P, 2))
+    expected = [
+      19 0 0 0
+      15 0 0 0
+      0 3 0 0
+      1 0 0 0
+    ]
+    for L in (2, [2], line_bundle(P, 2))
+      H = twisted_hodge_numbers(Z, L)
+      @test axes(H) == (0:3, 0:3)
+      @test eltype(H) == AffineExpr
+      @test parent(H) == expected
+    end
+    @test parent(twisted_hodge_numbers(Z, -2)) == reverse(expected; dims=(1, 2))
+    @test parent(twisted_hodge_numbers(Z, 0)) == [1 0 0 0; 0 1 2 0; 0 2 1 0; 0 0 0 1]
+
+    # The middle entry of a K3 surface already includes its diagonal class.
+    P = projective_space(4)
+    S = zero_locus(line_bundle(P, 2) + line_bundle(P, 3))
+    @test twisted_hodge_numbers(S, 0)[1, 1] == 20
+    @test twisted_hodge_numbers(S, 0) == hodge_numbers(S)
+
+    # Removing a linear equation gives a quadric surface.
+    Q = zero_locus(line_bundle(P, 1) + line_bundle(P, 2))
+    @test twisted_hodge_numbers(Q, 2)[1, 0] == 6
+    @test twisted_hodge_numbers(Q, 2)[1, 1] == 0
+    X = zero_locus(zero_bundle(P))
+    @test twisted_hodge_numbers(X, 3) == twisted_hodge_numbers(P, 3)
+    @test twisted_hodge_numbers(X, 10^6)[0, 0] == binomial(big(10^6 + 4), 4)
+
+    # On a plane quartic the canonical twist is positive.
+    P = projective_space(2)
+    C = zero_locus(line_bundle(P, 4))
+    @test parent(twisted_hodge_numbers(C, 1)) == [3 1; 6 0]
+    points = zero_locus(line_bundle(P, 2) + line_bundle(P, 3))
+    for j in (-1, 0, 1)
+      @test twisted_hodge_numbers(points, j)[0, 0] == 6
+    end
+
+    # A higher-rank summand or a nowhere-vanishing section requires the
+    # general zero-locus computation, even when the ambient space is ℙ².
+    point = zero_locus(universal_quotient_bundle(P))
+    @test twisted_hodge_numbers(point, 0)[0, 0] == 1
+    @test twisted_hodge_numbers(zero_locus(structure_sheaf(P)), 0)[0, 0] == 0
+  end
+
   @testset "print_hodge_diamond" begin
     # P^1: diamond is three rows (1 / 0 0 / 1); apex and base each carry a single "1".
     out1 = sprint(print_hodge_diamond, hodge_numbers(projective_space(1)))
