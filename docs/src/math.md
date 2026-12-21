@@ -234,7 +234,7 @@ The Euler characteristic then determines the remaining middle group.
 Adjunction and the Hilbert function give the rows ``p=0`` and ``p=d``,
 and Serre duality handles negative twists.
 
-For an independent implementation using Brückmann's formulas, see
+For a [SageMath implementation of Flenner's formulas](https://github.com/pbelmans/twisted-hodge-ci/blob/c48b2d53f676218bf11be07f9a980c32a8496943/twisted_ci/twisted_ci.py#L248-L274), see
 [Belmans and Glas, *Twisted Hodge diamonds of complete intersections*](https://doi.org/10.5281/zenodo.7006756).
 
 ## Hochschild cohomology of zero loci
