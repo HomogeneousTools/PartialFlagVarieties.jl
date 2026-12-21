@@ -251,6 +251,36 @@ julia> is_strict_calabi_yau(product(C, S))
 false
 ```
 
+The result is `missing` if the computed dimensions leave strictness undecided.
+For example, consider the variety of projective 4-planes contained in a smooth
+intersection of two quadrics in ``\mathbb{P}^{11}``.
+The first quadric gives the orthogonal Grassmannian of isotropic 5-dimensional
+subspaces of ``\mathbb{C}^{12}``, with both spinor nodes marked.
+The second quadric gives a section of ``\operatorname{Sym}^2(\mathcal{U}^\vee)``.
+
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> X = partial_flag_variety(TypeD{6}, (5, 6));
+
+julia> U = universal_subbundle(X);
+
+julia> Z = zero_locus(symmetric_power(dual(U), 2));
+
+julia> is_calabi_yau(Z)
+true
+
+julia> is_strict_calabi_yau(Z)
+missing
+```
+
+The Koszul calculation cannot rule out vanishing of all intermediate
+cohomology of ``\mathcal{O}_Z``.
+Geometrically, ``Z`` is the Jacobian of the genus-five hyperelliptic curve
+associated to the pencil of quadrics
+(see [Wang, §1](https://arxiv.org/abs/1302.2385)).
+Thus ``\mathrm{h}^1(\mathcal{O}_Z) = 5``, so ``Z`` is not strict Calabi–Yau.
+
 ```@docs
 is_complete_intersection
 is_calabi_yau

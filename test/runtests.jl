@@ -2636,6 +2636,17 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     E = 2 * line_bundle(X5, 3)
     @test is_calabi_yau(zero_locus(E)) == true
     @test is_strict_calabi_yau(zero_locus(E)) == true
+
+    # The 4-planes on a smooth intersection of two quadrics in ℙ¹¹ form
+    # a genus-five Jacobian (Wang, arXiv:1302.2385, §1). The Koszul
+    # computation leaves the intermediate cohomology of O_Z symbolic.
+    X = partial_flag_variety(TypeD{6}, (5, 6))
+    U = universal_subbundle(X)
+    Z = zero_locus(symmetric_power(dual(U), 2))
+    @test is_calabi_yau(Z)
+    @test is_strict_calabi_yau(Z) === missing
+    # An undecided strictness check must not force h⁰(T_Z) = 0.
+    @test !is_determined(cohomology(tangent_bundle(Z))[0])
   end
 
   @testset "ZeroLocus: is_strongly_fano" begin
