@@ -13,6 +13,14 @@ function _is_projective_complete_intersection(Z::ZeroLocus)
          all(>(0), _hypersurface_degrees(Z))
 end
 
+# Subtract t^a g(t) from f(t), with exponents as dictionary keys.
+function _subtract_shifted!(f, g, a)
+  for (s, c) in g
+    f[s + a] = get(f, s + a, 0) - c
+  end
+  return f
+end
+
 # The coefficient of z^p in
 #   (1 + zt)^(N+1) / (1 + z) × ∏ᵢ (1 - t^aᵢ) / (1 + zt^aᵢ)
 # records the twists of line bundles on ℙᴺ representing Ω^p_Z in K-theory.
@@ -21,9 +29,7 @@ function _flenner_coefficients(N::Int, degrees::Vector{Int}, d::Int)
   # Koszul resolution of the structure sheaf.
   numerator = Dict(0 => big(1))
   for a in degrees
-    for (s, c) in copy(numerator)
-      numerator[s + a] = get(numerator, s + a, 0) - c
-    end
+    _subtract_shifted!(numerator, copy(numerator), a)
   end
 
   # Euler and conormal sequences. Division by 1 + zt^a uses the
@@ -35,9 +41,7 @@ function _flenner_coefficients(N::Int, degrees::Vector{Int}, d::Int)
   end
   for a in [0; degrees]
     for p in 1:(d - 1)
-      for (s, c) in rows[p]
-        rows[p + 1][s + a] = get(rows[p + 1], s + a, 0) - c
-      end
+      _subtract_shifted!(rows[p + 1], rows[p], a)
     end
   end
   return rows
