@@ -735,6 +735,15 @@ julia> Z = zero_locus(line_bundle(X, [1, 0]));
 julia> is_restriction_surjective(Z, line_bundle(X, [1, -2]))
 missing
 ```
+
+In the last example, the divisor of bidegree ``(1,0)`` is a fibre
+``Z = \\{p\\} \\times \\mathbb{P}^1`` of the first projection.
+The bundle ``\\mathcal{O}_X(1,-2)`` restricts to
+``\\mathcal{O}_{\\mathbb{P}^1}(-2)``.
+Both spaces of global sections vanish, so restriction is surjective.
+The Koszul calculation leaves the dimensions on ``Z`` in the form
+``(\\mathrm{h}^0, \\mathrm{h}^1) = (x-1,x)``.
+It cannot determine that ``x = 1``, hence the result `missing`.
 """
 function is_restriction_surjective(Z::ZeroLocus, F::CompletelyReducibleBundle)
   variety(F) == ambient_variety(Z) || throw(
