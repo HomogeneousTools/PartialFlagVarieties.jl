@@ -3322,12 +3322,18 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   end
 
   @testset "Infinitesimal rigidity" begin
-    G = projective_space(4)
-    @test is_rigid(G) === true
-    @test is_rigid(zero_locus(zero_bundle(G))) === true
-    @test is_rigid(zero_locus(4 * line_bundle(G, 1))) === true
-    @test is_rigid(zero_locus(line_bundle(G, 5))) === false  # h¹(T) = 101
-    @test is_rigid(zero_locus(line_bundle(G, 3))) === false  # h¹(T) = 10 + h⁰(T)
+    P = projective_space(4)
+    @test is_rigid(P) === true
+    @test is_rigid(zero_locus(zero_bundle(P))) === true
+    @test is_rigid(zero_locus(4 * line_bundle(P, 1))) === true
+    @test is_rigid(zero_locus(line_bundle(P, 1))) === true
+    @test is_rigid(zero_locus(line_bundle(P, 2))) === true
+    @test is_rigid(zero_locus(line_bundle(P, 3))) === false  # h¹(T) = 10 + h⁰(T)
+    @test is_rigid(zero_locus(line_bundle(P, 5))) === false  # h¹(T) = 101
+
+    # A genus-four curve in an ambient variety of Picard rank two.
+    X = product(projective_space(1), projective_space(1))
+    @test is_rigid(zero_locus(line_bundle(X, [3, 3]))) === false
 
     # Frassineti–Manivel, "Spinorial Fano manifolds", arXiv:2605.28712,
     # Propositions 18 and 19 (up to exchanging the half-spinors).

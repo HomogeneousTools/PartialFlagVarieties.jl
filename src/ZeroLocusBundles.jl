@@ -696,8 +696,12 @@ the computation is inconclusive. A nonzero first-order deformation may be
 obstructed in higher order.
 
 Partial flag varieties are infinitesimally rigid by Bott's theorem.
-For a smooth regular zero locus, the test uses [`cohomology`](@ref) of its
-tangent bundle. A positive lower bound for h¹(T) or h¹(T) − h⁰(T)
+For a smooth regular zero locus in an ambient variety of Picard rank one,
+`fano_index(Z) >= dimension(Z)` identifies projective spaces and smooth
+quadrics by the [Kobayashi–Ochiai theorem](https://doi.org/10.1215/kjm/1250523432).
+
+Otherwise the test uses [`cohomology`](@ref) of the tangent bundle.
+A positive lower bound for h¹(T) or h¹(T) − h⁰(T)
 also certifies `false` when the exact dimension is symbolic.
 
 # Examples
@@ -707,7 +711,12 @@ julia> using PartialFlagVarieties
 julia> is_rigid(Gr(2, 5))
 true
 
-julia> is_rigid(zero_locus(line_bundle(projective_space(4), 3)))
+julia> P = projective_space(4);
+
+julia> is_rigid(zero_locus(line_bundle(P, 2)))
+true
+
+julia> is_rigid(zero_locus(line_bundle(P, 3)))
 false
 
 julia> S = spinor_bundle(OGr(3, 10), :plus);
@@ -727,6 +736,13 @@ end
 
 function is_rigid(Z::ZeroLocus)
   (dimension(Z) == 0 || codimension(Z) == 0) && return true
+
+  # Adjunction gives a multiple of the restricted ample generator.
+  # Kobayashi–Ochiai applies even if the Picard rank jumps on Z.
+  if picard_rank(ambient_variety(Z)) == 1 && fano_index(Z) >= dimension(Z)
+    return true
+  end
+
   H = cohomology(tangent_bundle(Z))
   is_determined(H[1]) && return H[1] == 0
 
