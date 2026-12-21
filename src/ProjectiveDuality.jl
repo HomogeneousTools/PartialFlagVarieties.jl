@@ -60,24 +60,25 @@ _projective_dual_data(Z::ZeroLocus, L::ZeroLocusBundle) =
 """
     projective_dual_degree(X[, L]) -> Union{BigInt,Nothing}
 
-Return the degree of the projective dual of a smooth partial flag variety or
-smooth regular zero locus `X`, including when the dual has positive defect.
-Omitting `L` uses [`polarization`](@ref) of `X`. An explicit `L` must be an
-ample ambient line bundle, or its recorded restriction on a zero locus.
-Its restriction specifies a very ample embedding over the complex numbers.
+Return the degree of the projective dual of a smooth partial flag variety
+or smooth regular zero locus `X`. The dual parametrizes tangent hyperplanes
+to the image of `X` in its linear span. Its degree is defined even when
+the dual has codimension greater than one.
 
-The computation uses **topological** Euler characteristics of general linear
-sections, via the classical class formula and the jet-bundle criterion in
-Tevelev's *Projective Duality and Homogeneous Spaces*, Theorem 7.1 and
-Example 7.5 ([arXiv numbering](https://arxiv.org/abs/math/0112028)).
-Smoothness and regularity are assumed, as for [`zero_locus`](@ref).
-The computation stops at the first nonzero polar degree.
-The three functions share the cached degree and defect.
+Omitting `L` uses [`polarization`](@ref) of `X`. An explicit `L` overrides it
+for one call and must be an ample ambient line bundle or, on a zero locus,
+its recorded restriction. Smoothness and regularity are assumed, as for
+[`zero_locus`](@ref).
 
-All three functions return `nothing` for an empty dual. A linear projective
-space, including a point, is considered in its own linear span and has empty
-dual. An empty regular zero locus also returns `nothing`.
-See [`projective_dual_codimension`](@ref) and [`projective_dual_defect`](@ref).
+The computation uses topological Euler characteristics of general linear
+sections and stops at the first nonzero polar degree. See
+[Projective duality](@ref projective-duality) for the formula and a worked example.
+The degree and defect are cached together.
+
+Return `nothing` for an empty source or an empty dual. In particular, a
+linear space in its span, including a single point, has empty dual.
+[`projective_dual_codimension`](@ref) and [`projective_dual_defect`](@ref)
+use the same convention.
 
 # Examples
 ```jldoctest
@@ -86,16 +87,18 @@ julia> using PartialFlagVarieties
 julia> projective_dual_degree(Gr(2, 5))
 5
 
-julia> projective_dual_degree(projective_space(2), line_bundle(projective_space(2), 3))
+julia> P = projective_space(2);
+
+julia> isnothing(projective_dual_degree(P))
+true
+
+julia> projective_dual_degree(P, line_bundle(P, 3))  # ternary cubic discriminant
 12
 
-julia> X = projective_space(4); Z = zero_locus(line_bundle(X, 5));
+julia> Z = zero_locus(line_bundle(projective_space(4), 5));
 
 julia> projective_dual_degree(Z)
 320
-
-julia> projective_dual_degree(projective_space(3)) === nothing
-true
 ```
 """
 projective_dual_degree(
@@ -105,20 +108,27 @@ projective_dual_degree(
 """
     projective_dual_codimension(X[, L]) -> Union{Int,Nothing}
 
-Return the codimension of the projective dual in the dual projective space,
-using [`polarization`](@ref) of `X` when `L` is omitted.
-For a nonempty dual this is [`projective_dual_defect`](@ref) plus one.
-The assumptions, allowed polarizations, cache, and empty-dual convention are
-those of [`projective_dual_degree`](@ref).
+Return the codimension of the projective dual in the projective space dual
+to the linear span of `X`. A hypersurface dual has codimension one.
+For any nonempty dual the codimension is [`projective_dual_defect`](@ref)
+plus one. Return `nothing` for an empty dual.
+
+Use [`polarization`](@ref) of `X` by default. See [`projective_dual_degree`](@ref)
+for the allowed embeddings and smoothness assumptions.
 
 # Examples
+The dual of the Segre embedding of the product of a line and a plane has
+codimension two. Changing the polarization can make it a hypersurface.
+
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> projective_dual_codimension(Gr(2, 5))
-3
+julia> X = projective_space(1) * projective_space(2);
 
-julia> projective_dual_codimension(quadric(3))
+julia> projective_dual_codimension(X)
+2
+
+julia> projective_dual_codimension(X, line_bundle(X, [1, 2]))
 1
 ```
 """
@@ -132,15 +142,30 @@ end
 """
     projective_dual_defect(X[, L]) -> Union{Int,Nothing}
 
-Return the dual defect: the codimension of the nonempty projective dual
-minus one. A hypersurface dual has defect zero.
-Omitting `L` uses [`polarization`](@ref) of `X`.
-The assumptions, allowed polarizations, cache, and empty-dual convention are
-those of [`projective_dual_degree`](@ref).
+Return the [`projective_dual_codimension`](@ref) of `X` minus one, or
+`nothing` for an empty dual. Defect zero means that the dual is a
+hypersurface. A positive defect is the dimension of the locus of contact
+of a general tangent hyperplane.
+
+Use [`polarization`](@ref) of `X` by default. See [`projective_dual_degree`](@ref)
+for the allowed embeddings and smoothness assumptions.
 
 # Examples
+A general hyperplane section lowers a positive defect by one.
+
 ```jldoctest
 julia> using PartialFlagVarieties
+
+julia> X = Gr(2, 5); L = line_bundle(X, 1);
+
+julia> projective_dual_defect(X)
+2
+
+julia> projective_dual_defect(zero_locus(L))
+1
+
+julia> projective_dual_defect(zero_locus(2 * L))
+0
 
 julia> projective_dual_defect(OGr(5, 10))
 4

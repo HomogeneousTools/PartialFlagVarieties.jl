@@ -31,9 +31,9 @@ PartialFlagVarieties.clear_caches!
 PartialFlagVarieties.cache_info
 ```
 
-## Projective duality
+## [Caching projective duals](@id dual-cache)
 
-The three [projective duality](@ref "Projective duality") functions share one
+The three [projective duality](@ref projective-duality) functions share one
 entry per defining bundle and ambient polarization. An ambient line bundle
 and its recorded restriction select the same entry. Changing the polarization
 selects a different entry.
