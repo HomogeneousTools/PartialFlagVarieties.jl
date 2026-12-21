@@ -68,10 +68,10 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   end
   @testset "Projective duality" begin
     function check_dual(X, degree, defect=0, L=nothing)
-      args = L === nothing ? (X,) : (X, L)
-      @test projective_dual_degree(args...) == BigInt(degree)
-      @test projective_dual_codimension(args...) == defect + 1
-      @test projective_dual_defect(args...) == defect
+      args = isnothing(L) ? (X,) : (X, L)
+      @test projective_dual_degree(args...)::BigInt == degree
+      @test projective_dual_codimension(args...)::Int == defect + 1
+      @test projective_dual_defect(args...)::Int == defect
     end
 
     @testset "Tevelev examples (arXiv numbering)" begin
@@ -173,6 +173,25 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       set_polarization!(Z, nothing)
       check_dual(Z, 6)
 
+      # For P¹ × P² the two Segre–Veronese embeddings even have different
+      # defects. An explicit override must leave the stored embedding intact.
+      Y = projective_space(1) * projective_space(2)
+      set_polarization!(Y, [2, 1])
+      check_dual(Y, 6, 1)
+      check_dual(Y, 12, 0, line_bundle(Y, [1, 2]))
+      check_dual(Y, 6, 1)
+
+      # The same complete intersection with an ambient line bundle and
+      # its recorded restriction. The two quadrics cut out a del Pezzo surface.
+      P = projective_space(4)
+      S = zero_locus(2 * line_bundle(P, 2))
+      check_dual(S, 12)
+      L = line_bundle(P, 2)
+      check_dual(S, 40, 0, L)
+      check_dual(S, 40, 0, restrict(S, L))
+
+      @test_throws ArgumentError projective_dual_codimension(S, polarization(Z))
+      @test_throws ArgumentError projective_dual_defect(S, structure_sheaf(S))
       @test_throws ArgumentError projective_dual_degree(X, tangent_bundle(X))
       @test_throws ArgumentError projective_dual_degree(
         X, line_bundle(projective_space(3), 1)

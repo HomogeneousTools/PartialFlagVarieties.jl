@@ -54,6 +54,9 @@ function _projective_dual_data(
   return data
 end
 
+_projective_dual_data(Z::ZeroLocus, L::ZeroLocusBundle) =
+  _projective_dual_data(Z, _ambient_line_bundle(Z, L))
+
 """
     projective_dual_degree(X[, L]) -> Union{BigInt,Nothing}
 
@@ -96,9 +99,8 @@ true
 ```
 """
 projective_dual_degree(
-  X::Union{PartialFlagVariety,ZeroLocus}, L::CompletelyReducibleBundle
-) =
-  _projective_dual_data(X, L).degree
+  X::Union{PartialFlagVariety,ZeroLocus}, L=_ambient_polarization(X)
+) = _projective_dual_data(X, L).degree
 
 """
     projective_dual_codimension(X[, L]) -> Union{Int,Nothing}
@@ -121,10 +123,10 @@ julia> projective_dual_codimension(quadric(3))
 ```
 """
 function projective_dual_codimension(
-  X::Union{PartialFlagVariety,ZeroLocus}, L::CompletelyReducibleBundle
+  X::Union{PartialFlagVariety,ZeroLocus}, L=_ambient_polarization(X)
 )
-  defect = _projective_dual_data(X, L).defect
-  defect === nothing ? nothing : defect + 1
+  defect = projective_dual_defect(X, L)
+  return isnothing(defect) ? nothing : defect + 1
 end
 
 """
@@ -145,20 +147,5 @@ julia> projective_dual_defect(OGr(5, 10))
 ```
 """
 projective_dual_defect(
-  X::Union{PartialFlagVariety,ZeroLocus}, L::CompletelyReducibleBundle
-) =
-  _projective_dual_data(X, L).defect
-
-projective_dual_degree(X::Union{PartialFlagVariety,ZeroLocus}) =
-  projective_dual_degree(X, _ambient_polarization(X))
-projective_dual_codimension(X::Union{PartialFlagVariety,ZeroLocus}) =
-  projective_dual_codimension(X, _ambient_polarization(X))
-projective_dual_defect(X::Union{PartialFlagVariety,ZeroLocus}) =
-  projective_dual_defect(X, _ambient_polarization(X))
-
-projective_dual_degree(Z::ZeroLocus, L::ZeroLocusBundle) =
-  projective_dual_degree(Z, _ambient_line_bundle(Z, L))
-projective_dual_codimension(Z::ZeroLocus, L::ZeroLocusBundle) =
-  projective_dual_codimension(Z, _ambient_line_bundle(Z, L))
-projective_dual_defect(Z::ZeroLocus, L::ZeroLocusBundle) =
-  projective_dual_defect(Z, _ambient_line_bundle(Z, L))
+  X::Union{PartialFlagVariety,ZeroLocus}, L=_ambient_polarization(X)
+) = _projective_dual_data(X, L).defect
