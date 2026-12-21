@@ -347,7 +347,7 @@ end
 Compute the Hodge diamond ``\\mathrm{h}^{p,q}(Z)`` for ``p, q = 0, \\ldots, \\dim Z``.
 
 For complete intersections of hypersurfaces in projective space,
-the characteristic-zero formulas of Flenner give the full diamond.
+Flenner's formulas give the full diamond.
 Otherwise, for each row ``p \\le \\lfloor d/2 \\rfloor`` the conormal resolution of
 ``\\Omega^p_Z`` is restricted to ``Z`` through the Koszul resolution and the
 long exact sequences are solved symbolically (see [`GradedConormal`](@ref)
@@ -968,7 +968,7 @@ on ``X``.
 
 For smooth complete intersections in projective space, all entries are
 determined by [Flenner's formulas](https://doi.org/10.1515/crll.1981.328.128)
-(1981, Sections 8.8–8.11) in characteristic zero.
+(1981, Sections 8.8–8.11).
 
 Otherwise the conormal sequence decomposes ``\\Omega^p_Z`` into restrictions
 from the ambient variety. The Koszul resolution computes each piece,
@@ -1076,7 +1076,7 @@ to twisted Hodge numbers with the anticanonical twist
 ``L = \\omega_X^\\vee \\otimes \\det(\\mathcal{E})^\\vee`` lifted to the ambient variety.
 
 For complete intersections of hypersurfaces in projective space,
-[`twisted_hodge_numbers`](@ref) determines every entry in characteristic zero.
+[`twisted_hodge_numbers`](@ref) determines every entry.
 
 Akizuki–Nakano vanishing (``\\mathrm{h}^q(\\bigwedge\\nolimits^p \\mathrm{T}_Z) = 0`` for ``q > p``) is
 applied when ``\\omega_Z^\\vee`` is *confirmed* ample from the ambient ``\\mathrm{G}/\\mathrm{P}``
