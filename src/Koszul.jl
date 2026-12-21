@@ -81,6 +81,34 @@ is_determined(H::Cohomology{AffineExpr}) = all(is_determined, H.entries)
 """Check whether the expression is identically zero."""
 is_zero_expr(e::AffineExpr) = e.constant == 0 && isempty(e.coeffs)
 
+Base.iszero(H::Cohomology{AffineExpr}) = all(is_zero_expr, H.entries)
+
+is_acyclic(H::Cohomology{AffineExpr}) = _matches_cohomology(H.entries, 0)
+
+# Test for the dimension vector (h0, 0, …, 0). Acyclicity requires h0 = 0,
+# whereas an exceptional object's self-Ext groups require h0 = 1.
+function _matches_cohomology(entries::AbstractVector{AffineExpr}, h0::Int)
+  determined = true
+  for (i, h) in enumerate(entries)
+    target = i == 1 ? h0 : 0
+    if is_determined(h)
+      h.constant == target || return false
+      continue
+    end
+
+    # All free parameters are nonnegative.
+    h.constant > target && all(>=(0), values(h.coeffs)) && return false
+    h.constant < target && all(<=(0), values(h.coeffs)) && return false
+    determined = false
+  end
+  determined && return true
+
+  # Unknown ranks can cancel in the alternating sum.
+  χ = _alternating_sum(entries)
+  is_determined(χ) && χ != h0 && return false
+  return missing
+end
+
 _determined_bigints(entries::Vector{AffineExpr}) = BigInt[e.constant for e in entries]
 
 _as_affine(v::Vector{AffineExpr}) = copy(v)

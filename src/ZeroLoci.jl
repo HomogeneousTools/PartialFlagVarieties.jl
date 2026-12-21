@@ -12,6 +12,7 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 
 export ZeroLocus
+export is_complete_intersection
 export zero_locus, ambient_variety, defining_bundle, is_sublocus
 export factors, n_factors
 export codimension, normal_bundle, conormal_bundle
@@ -470,6 +471,20 @@ function _koszul_dimensions(
 end
 
 """
+Compute cohomology of ``\\mathcal{F} \\otimes \\mathcal{I}_Z`` on the ambient variety.
+
+The ideal sheaf is resolved by the positive Koszul terms, omitting
+``\\mathcal{F}`` itself. The calculation is on the ambient variety, so the result
+retains the full ambient cohomological range, even when `Z` is a point.
+"""
+function _ideal_sheaf_cohomology(Z::ZeroLocus, F::CompletelyReducibleBundle)
+  terms = _koszul_dimensions(Z, F)
+  d = dimension(ambient_variety(Z))
+  codimension(Z) == 0 && return Cohomology{AffineExpr}([AffineExpr(0) for _ in 0:d], d)
+  solve_koszul_filtration_symbolic(terms[2:end], d, Ref(0))
+end
+
+"""
 Dual of a multiplicity dict: map each IrrepLevi to its dual.
 """
 function _dual_counts(f_counts::Dict{IrrepLevi,Int})
@@ -690,8 +705,32 @@ function _restrict_to_zero_locus_les(
 end
 
 # ═══════════════════════════════════════════════════════════════════════════════
-#  Calabi–Yau detection
+#  Classification predicates
 # ═══════════════════════════════════════════════════════════════════════════════
+
+"""
+    is_complete_intersection(Z::ZeroLocus) -> Bool
+
+Return whether the defining bundle of `Z` is a direct sum of line bundles.
+This tests the given presentation in [`ambient_variety`](@ref). A different
+presentation of the same variety may give a different answer.
+
+# Examples
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> G = Gr(2, 5);
+
+julia> is_complete_intersection(zero_locus(line_bundle(G, 1) + line_bundle(G, 2)))
+true
+
+julia> is_complete_intersection(zero_locus(dual(universal_subbundle(G))))
+false
+```
+"""
+function is_complete_intersection(Z::ZeroLocus)
+  return all(c -> degree(c) == 1, components(defining_bundle(Z)))
+end
 
 """
     is_calabi_yau(Z::ZeroLocus) -> Bool
