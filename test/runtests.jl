@@ -3198,6 +3198,15 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   # ═══════════════════════════════════════════════════════════════════════════
 
   @testset "ZeroLocus: Hochschild cohomology" begin
+    # The anticanonical twist on the intersection of two quadrics is 2.
+    let P = projective_space(5), Z = zero_locus(2 * line_bundle(P, 2))
+      V = hochschild_cohomology(Z)
+      H = twisted_hodge_numbers(Z, 2)
+      @test all(is_determined, V.data)
+      @test all(V[p, q] == H[3 - p, q] for p in 0:3, q in 0:3)
+      @test V[1, 1] == 3
+    end
+
     # Cubic surface (dim=2): degree 3 in ℙ³
     let X = projective_space(3), Z = zero_locus(line_bundle(X, 3))
       P = hochschild_cohomology(Z)
@@ -3384,12 +3393,14 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       @test [H[i] for i in 0:2] == AffineExpr.([0, 20, 0])
     end
 
-    # Cubic threefold: h⁰ - h¹ is pinned by χ even though the pair is open.
-    let Z = zero_locus(line_bundle(projective_space(4), 3))
+    # The normal sequence alone leaves h⁰ and h¹ undetermined.
+    P = projective_space(4)
+    for (a, expected) in ((2, [10, 0, 0, 0]), (3, [0, 10, 0, 0]))
+      Z = zero_locus(line_bundle(P, a))
       H = cohomology(tangent_bundle(Z))
-      alt = PartialFlagVarieties._alternating_sum(H.entries)
-      @test alt == AffineExpr(euler_characteristic(tangent_bundle(Z)))
-      @test is_zero_expr(H[2]) && is_zero_expr(H[3])
+      @test H.entries == AffineExpr.(expected)
+      @test PartialFlagVarieties._alternating_sum(H.entries) ==
+        euler_characteristic(tangent_bundle(Z))
     end
   end
 

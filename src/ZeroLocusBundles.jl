@@ -639,6 +639,9 @@ end
     cohomology(F::ZeroLocusBundle) -> Cohomology{AffineExpr}
 
 Compute dimension-valued sheaf cohomology from the ambient presentation.
+For a smooth complete intersection in projective space, the tangent bundle
+cohomology is the exact polyvector degree-one row of
+[`hochschild_cohomology`](@ref) in characteristic zero.
 Entries are exact integers where exactness and the available geometric
 constraints determine them, and symbolic affine expressions otherwise.
 
@@ -650,8 +653,9 @@ function cohomology(F::ZeroLocusBundle)
   d = dimension(Z)
   is_tangent = F == tangent_bundle(Z)
 
-  if is_tangent && n_factors(Z) >= 2
-    tangent_row = AffineExpr[hochschild_cohomology(Z)[1, q] for q in 0:d]
+  if is_tangent && (n_factors(Z) >= 2 || !isnothing(_complete_intersection_degrees(Z)))
+    V = hochschild_cohomology(Z)
+    tangent_row = AffineExpr[V[1, q] for q in 0:d]
     all(is_determined, tangent_row) && return Cohomology{AffineExpr}(tangent_row, d)
   end
 

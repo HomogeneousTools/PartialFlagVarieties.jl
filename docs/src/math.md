@@ -265,9 +265,14 @@ fields to twisted Hodge numbers:
   \quad d = \dim Z.
 ```
 
+For [complete intersections in projective space](#Complete-intersections-in-projective-space),
+the anticanonical twist alone gives the entire polyvector parallelogram.
+Reversing the rows turns the form degree into the polyvector degree.
+In particular, row ``p=1`` gives the cohomology of the tangent bundle.
+
 ### The two twisted Hodge matrices
 
-The algorithm introduces two ``(d+1)\times(d+1)`` matrices of symbolic affine
+In the general case the algorithm introduces two ``(d+1)\times(d+1)`` matrices of symbolic affine
 expressions:
 
 ```math

@@ -1075,6 +1075,9 @@ Uses the identity ``\\mathrm{H}^q(Z, \\bigwedge\\nolimits^p \\mathrm{T}_Z) = \\m
 to twisted Hodge numbers with the anticanonical twist
 ``L = \\omega_X^\\vee \\otimes \\det(\\mathcal{E})^\\vee`` lifted to the ambient variety.
 
+For complete intersections of hypersurfaces in projective space,
+[`twisted_hodge_numbers`](@ref) determines every entry in characteristic zero.
+
 Akizuki–Nakano vanishing (``\\mathrm{h}^q(\\bigwedge\\nolimits^p \\mathrm{T}_Z) = 0`` for ``q > p``) is
 applied when ``\\omega_Z^\\vee`` is *confirmed* ample from the ambient ``\\mathrm{G}/\\mathrm{P}``
 (i.e. all Picard-coordinate differences are strictly positive).  When some
@@ -1106,6 +1109,14 @@ julia> P[3, 0]
 ```
 """
 function hochschild_cohomology(Z::ZeroLocus)
+  degrees = _complete_intersection_degrees(Z)
+  if !isnothing(degrees)
+    # ∧ᵖT_Z = Ω^{d-p}_Z ⊗ ω_Z^∨, so reverse the rows of the exact table.
+    d = dimension(Z)
+    M = _complete_intersection_hodge(d, degrees, fano_index(Z))
+    return PolyvectorParallelogram(reverse(M; dims=1), d)
+  end
+
   # T_{A×B} = T_A ⊞ T_B, so the polyvector parallelogram of a product is the
   # Künneth convolution of the factors' — pinning otherwise-symbolic entries.
   if n_factors(Z) >= 2
