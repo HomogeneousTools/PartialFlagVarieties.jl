@@ -103,6 +103,9 @@ end
 #  Check the conjecture
 # ═══════════════════════════════════════════════════════════════════════════════
 
+verdict(result::Bool) = result ? "✓" : "✗"
+verdict(::Nothing) = "undecided"
+
 function check_conjecture(g::Int)
   println("─" ^ 70)
   println("  g = $g:  F₁(Q₁ ∩ Q₂) = Z((Sym²U^∨)^⊕2) ⊂ Gr(2, $(2g+2))")
@@ -120,11 +123,11 @@ function check_conjecture(g::Int)
 
   print("  checking exceptional sequence... ")
   exc = is_exceptional_sequence(L, Z)
-  println(exc ? "✓" : "✗")
+  println(verdict(exc))
 
   print("  checking strong exceptional sequence... ")
   strong = is_strong_exceptional_sequence(L, Z)
-  println(strong ? "✓" : "✗")
+  println(verdict(strong))
 
   println()
   (exc, strong)
@@ -147,11 +150,11 @@ function check_conjecture_stacky(g::Int)
 
   print("  checking exceptional sequence... ")
   exc = is_exceptional_sequence(L, Z)
-  println(exc ? "✓" : "✗")
+  println(verdict(exc))
 
   print("  checking strong exceptional sequence... ")
   strong = is_strong_exceptional_sequence(L, Z)
-  println(strong ? "✓" : "✗")
+  println(verdict(strong))
 
   println()
   (exc, strong)
@@ -170,12 +173,17 @@ results = Any[]
 
 for g in 3:8
   (exc, strong) = check_conjecture(g)
-  push!(results, ["g=$g", "Gr(2,$(2g+2))", (g - 1) * (2g - 5), exc, strong])
+  push!(
+    results, ["g=$g", "Gr(2,$(2g+2))", (g - 1) * (2g - 5), verdict(exc), verdict(strong)]
+  )
 end
 
 for g in 3:8
   (exc, strong) = check_conjecture_stacky(g)
-  push!(results, ["g=$g stacky", "Gr(2,$(2g+1))", (g - 2) * (2g - 5), exc, strong])
+  push!(
+    results,
+    ["g=$g stacky", "Gr(2,$(2g+1))", (g - 2) * (2g - 5), verdict(exc), verdict(strong)],
+  )
 end
 
 # ─── Summary table ──────────────────────────────────────────────────────────

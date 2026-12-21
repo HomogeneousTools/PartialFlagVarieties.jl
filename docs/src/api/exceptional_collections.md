@@ -23,8 +23,35 @@ is_full_exceptional_sequence
 
 Given bundles ``\mathcal{E}_i`` on the ambient variety ``X = \mathrm{G}/\mathrm{P}`` and a zero locus ``Z \subset X``,
 the following methods check exceptionality of the **restrictions** ``\mathcal{E}_i|_Z``, computing
-``\operatorname{Ext}^\vee(\mathcal{E}_i|_Z, \mathcal{E}_j|_Z) = \mathrm{H}^\bullet(Z,\, \mathcal{E}_i^\vee \otimes \mathcal{E}_j|_Z)`` via the
-Koszul resolution.
+``\operatorname{Ext}^\bullet(\mathcal{E}_i|_Z, \mathcal{E}_j|_Z) = \mathrm{H}^\bullet(Z,\, (\mathcal{E}_i^\vee \otimes \mathcal{E}_j)|_Z)``
+via the Koszul resolution.
+
+The ambient tests return `Bool`. On a zero locus, the tests return `true`
+if all required conditions hold, `false` if any condition provably fails,
+and `nothing` if the computation is inconclusive. An undecided pair does
+not prevent a later pair from ruling out the sequence.
+
+For example, on a smooth curve of bidegree ``(1,3)`` in
+``\mathbb{P}^1 \times \mathbb{P}^1``, the reverse Ext groups vanish.
+The computed forward dimensions ``(2+x,x)`` leave strong exceptionality open.
+
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> X = product(projective_space(1), projective_space(1));
+
+julia> Z = zero_locus(line_bundle(X, [1, 3]));
+
+julia> E = line_bundle(X, [-1, 2]);
+
+julia> F = structure_sheaf(X);
+
+julia> is_exceptional_sequence([E, F], Z)
+true
+
+julia> isnothing(is_strong_exceptional_sequence([E, F], Z))
+true
+```
 
 ```@docs
 is_exceptional(::CompletelyReducibleBundle, ::ZeroLocus)

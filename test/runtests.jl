@@ -2932,14 +2932,50 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test is_exceptional_pair(structure_sheaf(X), line_bundle(X, 1), Z)
   end
 
-  @testset "Undetermined exceptional pair on a zero locus" begin
+  @testset "Exceptionality with symbolic Ext groups" begin
+    # On a (1, 2) section of Gr(2, 5) the self-Ext dimensions of Sym² U^∨
+    # are (1, x, x, 0, 0). The Euler characteristic alone cannot decide.
+    G = Gr(2, 5)
+    Z = zero_locus(line_bundle(G, 1) + line_bundle(G, 2))
+    E = symmetric_power(dual(universal_subbundle(G)), 2)
+    @test is_exceptional(E, Z) === nothing
+    @test is_exceptional_sequence([E], Z) === nothing
+    @test is_strong_exceptional_sequence([E], Z) === nothing
+    @test is_exceptional_pair(E, E, Z) === false
+    @test is_exceptional_sequence([E, E], Z) === false
+    @test is_exceptional(2 * structure_sheaf(G), Z) === false
+
+    # The restriction to a smooth (1, 1) curve is O(-1) on ℙ¹.
+    # The Koszul computation leaves the two dimensions equal to x.
     X = product(projective_space(1), projective_space(1))
     Z = zero_locus(line_bundle(X, [1, 1]))
     E = line_bundle(X, [-2, 1])
-    @test isnothing(is_acyclic(restrict(Z, E)))
-    @test_logs (:warn, r"Cohomology underdetermined") begin
-      @test is_exceptional_pair(E, structure_sheaf(X), Z) === false
+    F = structure_sheaf(X)
+    @test_logs begin
+      @test is_exceptional_pair(E, F, Z) === nothing
+      @test is_strong_exceptional_pair(E, F, Z) === nothing
+      @test is_exceptional_sequence([E, F], Z) === nothing
+      @test is_strong_exceptional_sequence([E, F], Z) === nothing
     end
+    # A later repeated object rules out both sequences.
+    @test is_exceptional_sequence([E, F, F], Z) === false
+    @test is_strong_exceptional_sequence([E, F, F], Z) === false
+
+    # The reverse Ext groups vanish, but the forward dimensions are (2 + x, x).
+    Z = zero_locus(line_bundle(X, [1, 3]))
+    E = line_bundle(X, [-1, 2])
+    @test is_exceptional_pair(E, F, Z) === true
+    @test is_strong_exceptional_pair(E, F, Z) === nothing
+    @test is_strong_exceptional_sequence([E, F], Z) === nothing
+    @test is_exceptional_sequence([E, F], Z) === true
+
+    # A nonzero forward Ext¹ rules out strong exceptionality even when
+    # the reverse Ext groups are undetermined.
+    Z = zero_locus(line_bundle(X, [3, 3]))
+    E = line_bundle(X, [3, -2])
+    @test is_exceptional_pair(E, F, Z) === nothing
+    @test is_strong_exceptional_pair(E, F, Z) === false
+    @test is_exceptional(F, Z) === false
   end
 
   @testset "Exceptional sequence on zero locus: Fano lines on Q₁∩Q₂, g=3" begin
