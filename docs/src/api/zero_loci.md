@@ -71,8 +71,25 @@ The product of two recorded zero loci is formed in the product ambient variety.
 Its defining bundle is the [`external_direct_sum`](@ref) of the two defining
 bundles.
 
+For example, the zero bundle imposes no equations, whereas a nonzero
+section of the trivial line bundle has no zeros.
+
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> X = projective_space(1) * projective_space(2);
+
+julia> euler_characteristic(zero_locus(zero_bundle(X)))
+6
+
+julia> euler_characteristic(zero_locus(structure_sheaf(X)))
+0
+```
+
 ```@docs
 product(::ZeroLocus, ::ZeroLocus, ::ZeroLocus...)
+factors(::ZeroLocus)
+n_factors(::ZeroLocus)
 ```
 
 ## Bundles on a zero locus

@@ -2,13 +2,12 @@
 #  CacheConfig.jl — LRU cache configuration and public management API
 #
 #  All global caches in PartialFlagVarieties use LRU{K,V} from LRUCache.jl
-#  with memory-based eviction (by = Base.summarysize). This file provides:
+#  with memory-based eviction. This file provides:
 #
 #   - Preferences-based persistent configuration (read in __init__)
 #   - Runtime API: configure_caches!, clear_caches!, cache_info
 #
-#  Included after all cache-defining source files (MarkedDynkinType, IrrepLevi,
-#  CompletelyReducibleBundle, ZeroLoci) so that the LRU constants exist.
+#  Included after all cache-defining source files so that the LRU constants exist.
 # ═══════════════════════════════════════════════════════════════════════════════
 
 # ─── Apply Preferences overrides ─────────────────────────────────────────────
@@ -26,11 +25,10 @@ Supported preferences (set via `Preferences.set_preferences!`):
 - `structural_cache_fraction::Float64`: fraction for structural caches
 """
 function _apply_cache_preferences!()
-  budget = @load_preference("cache_budget_bytes", nothing)
-  budget === nothing && return nothing
-
+  # Apply the same split at startup and on reconfiguration. The default
+  # budget depends on the machine loading the package, even after precompilation.
   configure_caches!(;
-    budget=Int(budget),
+    budget=Int(@load_preference("cache_budget_bytes", _default_cache_budget())),
     tensor_frac=Float64(
       @load_preference("tensor_product_cache_fraction", _DEFAULT_TENSOR_FRAC)
     ),
@@ -50,11 +48,12 @@ end
                        structural_frac::Real=0.10)
 
 Resize all LRU caches according to the given total memory budget and per-cache
-fractions. The budget is in bytes; fractions should sum to ≤ 1.0.
+fractions. The budget is in bytes. Fractions should sum to at most 1.
 
- The structural fraction is split among the marked-Dynkin, tangent-reps,
- cotangent-reps, and the two cotangent exterior power caches (35%, 25%, 25%,
- 7.5%, 7.5% respectively).
+The structural caches share the structural budget. Marked Dynkin types take
+30%, tangent and cotangent representations take 20% each, the two cotangent
+power caches take 7.5% each, exceptional sequences take 10%, and projective
+duality takes 5%.
 
 # Examples
 ```julia
@@ -62,7 +61,8 @@ fractions. The budget is in bytes; fractions should sum to ≤ 1.0.
 configure_caches!(budget = 2 * 1024^3)
 
 # Use 500 MiB with more budget for tensor products
-configure_caches!(budget = 500 * 1024^2, tensor_frac = 0.80, bwb_frac = 0.15)
+configure_caches!(budget = 500 * 1024^2, tensor_frac = 0.80, bwb_frac = 0.15,
+                  structural_frac = 0.05)
 ```
 """
 function configure_caches!(;
@@ -79,11 +79,13 @@ function configure_caches!(;
   resize!(_TENSOR_PRODUCT_CACHE; maxsize=_cache_maxsize(b, tf))
   resize!(_BWB_PAIR_CACHE; maxsize=_cache_maxsize(b, bf * 0.8))
   resize!(_BWB_WEIGHT_CACHE; maxsize=_cache_maxsize(b, bf * 0.2))
-  resize!(_marked_dynkin_cache; maxsize=_cache_maxsize(b, sf * 0.35))
-  resize!(_tangent_reps_cache; maxsize=_cache_maxsize(b, sf * 0.25))
-  resize!(_cotangent_reps_cache; maxsize=_cache_maxsize(b, sf * 0.25))
+  resize!(_marked_dynkin_cache; maxsize=_cache_maxsize(b, sf * 0.30))
+  resize!(_tangent_reps_cache; maxsize=_cache_maxsize(b, sf * 0.20))
+  resize!(_cotangent_reps_cache; maxsize=_cache_maxsize(b, sf * 0.20))
   resize!(_COTANGENT_POWER_CACHE; maxsize=_cache_maxsize(b, sf * 0.075))
   resize!(_FILTERED_COTANGENT_POWER_CACHE; maxsize=_cache_maxsize(b, sf * 0.075))
+  resize!(_SEQUENCE_STATUS_CACHE; maxsize=_cache_maxsize(b, sf * 0.10))
+  resize!(_PROJECTIVE_DUAL_CACHE; maxsize=_cache_maxsize(b, sf * 0.05))
   nothing
 end
 
@@ -99,6 +101,8 @@ function clear_caches!()
   empty!(_cotangent_reps_cache)
   empty!(_COTANGENT_POWER_CACHE)
   empty!(_FILTERED_COTANGENT_POWER_CACHE)
+  empty!(_SEQUENCE_STATUS_CACHE)
+  empty!(_PROJECTIVE_DUAL_CACHE)
   empty!(_TENSOR_PRODUCT_CACHE)
   empty!(_BWB_PAIR_CACHE)
   empty!(_BWB_WEIGHT_CACHE)
@@ -127,6 +131,8 @@ function cache_info()
     cotangent_reps=LRUCache.cache_info(_cotangent_reps_cache),
     cotangent_powers=LRUCache.cache_info(_COTANGENT_POWER_CACHE),
     filtered_cotangent_powers=LRUCache.cache_info(_FILTERED_COTANGENT_POWER_CACHE),
+    sequence_status=LRUCache.cache_info(_SEQUENCE_STATUS_CACHE),
+    projective_dual=LRUCache.cache_info(_PROJECTIVE_DUAL_CACHE),
     tensor_product=LRUCache.cache_info(_TENSOR_PRODUCT_CACHE),
     bwb_pair=LRUCache.cache_info(_BWB_PAIR_CACHE),
     bwb_weight=LRUCache.cache_info(_BWB_WEIGHT_CACHE),

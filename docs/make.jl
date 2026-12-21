@@ -31,6 +31,7 @@ makedocs(;
       "Projections" => "api/projections.md",
       "Hodge & Hochschild" => "api/hodge.md",
       "ZeroLoci" => "api/zero_loci.md",
+      "Projective Duality" => "api/projective_duality.md",
       "Koszul Algebra" => "api/koszul.md",
       "Constructions" => "api/constructions.md",
       "IrrepLevi" => "api/irrep_levi.md",
