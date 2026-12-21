@@ -184,9 +184,11 @@ components of that relation give `Z = Z_1 × ⋯ × Z_k`, and this returns the
 splits off as the whole flag variety. Returns the singleton `[Z]` when `Z` is
 irreducible in this "partition the ambient factors" sense.
 
-A factor is kept when it is positive-dimensional or a set of `m ≥ 2` points (the
-latter disconnects `Z` into `m` copies); a single reduced point is a Künneth
-identity and is dropped. `n_factors` counts the kept factors.
+Among zero-dimensional factors, only a single reduced point is dropped.
+An empty factor makes the whole product empty, and a set of `m ≥ 2` points
+gives `m` disjoint copies of the other factors.
+If the defining bundle has a trivial summand, return `[Z]` so that the
+Koszul computation retains its constant equation.
 
 `hodge_numbers`, `hochschild_cohomology`, and cohomology of the tangent bundle
 recombine the factors by the Künneth formula, which determines
@@ -207,6 +209,9 @@ function factors(Z::ZeroLocus)
     for summand in components(Z.defining_bundle)
   ]
   supports = [findall(block -> any(!iszero, block), row) for row in summand_rows]
+  # A trivial summand belongs to no block. Dropping its nonzero constant
+  # equation would turn an empty zero locus into a nonempty product.
+  any(isempty, supports) && return [Z]
 
   blocks = _connected_ambient_factors(supports, length(ambient_factors))
   length(blocks) == 1 && return [Z]
@@ -218,7 +223,7 @@ function factors(Z::ZeroLocus)
     weights = [
       _summand_row_to_weight(row[block], subtype)
       for
-      (row, support) in zip(summand_rows, supports) if support ⊆ block && !isempty(support)
+      (row, support) in zip(summand_rows, supports) if support ⊆ block
     ]
     subbundle = if isempty(weights)
       zero_bundle(subvariety)
@@ -230,11 +235,9 @@ function factors(Z::ZeroLocus)
     rank(subbundle) > dimension(subvariety) && return [Z]
     push!(parts, zero_locus(subbundle))
   end
-  # Keep positive-dimensional factors and multi-point (m ≥ 2) sets; drop single
-  # reduced points, which are Künneth identities. `dimension >= 1` short-circuits,
-  # so χ(𝒪) is evaluated only on 0-dimensional parts, where it equals h⁰(𝒪), the
-  # number of points (a cheap BWB alternating sum).
-  filter(part -> dimension(part) >= 1 || euler_characteristic(part) >= 2, parts)
+  # In dimension zero the Euler characteristic counts points. Only one
+  # point is a Künneth identity.
+  filter(part -> dimension(part) > 0 || euler_characteristic(part) != 1, parts)
 end
 
 # Partition the ambient factors `1:n` into connected blocks, joining two factors

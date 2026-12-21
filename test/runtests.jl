@@ -2527,6 +2527,47 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test all(is_determined(x) && x.constant == 0 for x in h)
   end
 
+  @testset "ZeroLocus: products with an empty zero locus" begin
+    P = projective_space(1)
+    for n in 1:2
+      X = P * projective_space(n)
+
+      # A nonzero constant section has no zeros. Dropping its summand
+      # would recover the entire ambient product.
+      Z = zero_locus(structure_sheaf(X))
+      @test factors(Z) == [Z]
+      @test euler_characteristic(Z) == 0
+      @test all(is_zero_expr, hodge_numbers(Z))
+
+      # The rank-zero bundle has no equations and cuts out all of X.
+      @test euler_characteristic(zero_locus(zero_bundle(X))) == 2 * (n + 1)
+    end
+
+    # A trivial summand still forces emptiness alongside other equations.
+    X = P * P * P
+    Z = zero_locus(structure_sheaf(X) + line_bundle(X, [1, 1, 0]))
+    @test euler_characteristic(Z) == 0
+
+    # A plane containing v and contained in ker(f) cannot exist if f(v) ≠ 0.
+    # This empty factor has expected dimension zero and no trivial summand.
+    G = Gr(2, 4)
+    W = zero_locus(dual(universal_subbundle(G)) + universal_quotient_bundle(G))
+    @test dimension(W) == 0
+    @test euler_characteristic(W) == 0
+    Y = zero_locus(zero_bundle(P))
+    Z = product(Y, W, Y)
+    @test n_factors(Z) == 3
+    @test euler_characteristic(Z) == 0
+    @test all(is_zero_expr, hodge_numbers(Z))
+
+    # Only a single point can be omitted from a product.
+    for (m, count) in ((1, 2), (2, 3))
+      Z = product(Y, zero_locus(line_bundle(P, m)), Y)
+      @test n_factors(Z) == count
+      @test euler_characteristic(Z) == 4m
+    end
+  end
+
   @testset "ZeroLocus: product decomposition and Künneth invariants" begin
     W = zero_locus(line_bundle(projective_space(4), 3))    # cubic 3-fold: h^{1,1}=1, h^{2,1}=5
     P1 = zero_locus(zero_bundle(projective_space(1)))       # P^1
