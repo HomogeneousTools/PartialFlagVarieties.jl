@@ -171,7 +171,8 @@ fano_index(::ZeroLocus)
 
 [`is_restriction_surjective`](@ref) checks whether all sections of an ambient
 bundle restricted to `Z` extend to the ambient variety.
-It returns `true`, `false`, or `nothing` when the answer is undetermined.
+It returns `true` or `false` when the computation decides surjectivity and
+`missing` otherwise.
 For ``\mathcal{F} = \mathcal{O}_X(m)``, this tests whether degree-``m`` ambient
 sections give a complete linear system on `Z`.
 The kernel consists of the sections of
@@ -196,7 +197,7 @@ It returns `false` when the computed dimensions satisfy
 the normal sequence then forces a nonzero cokernel of the Kodaira–Spencer map.
 For example, the fourfold cut out by `symmetric_power(spinor_bundle(OGr(2, 7)), 2)`
 has these dimensions equal to 1 and 0, so its section model is not locally complete.
-It returns `nothing` when neither certificate decides the question.
+It returns `missing` when neither test decides the question.
 For a rank-zero defining bundle, ``Z = X = G/P`` and it returns `true`
 immediately by the infinitesimal rigidity of rational homogeneous varieties.
 

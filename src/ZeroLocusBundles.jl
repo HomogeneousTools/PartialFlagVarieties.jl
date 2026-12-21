@@ -692,12 +692,12 @@ function cohomology(F::ZeroLocusBundle)
 end
 
 """
-    is_restriction_surjective(Z::ZeroLocus, F::CompletelyReducibleBundle) -> Union{Bool,Nothing}
+    is_restriction_surjective(Z::ZeroLocus, F::CompletelyReducibleBundle) -> Union{Bool,Missing}
 
 Check whether every global section of ``\\mathcal{F}|_Z`` extends to the ambient
 variety ``X``, where `F` is a bundle on ``X``.
 Returns `true` or `false` when the available cohomology determines
-surjectivity, and `nothing` when it is inconclusive.
+surjectivity, and `missing` when it is inconclusive.
 
 Vanishing of ``\\mathrm{H}^1(X, \\mathcal{F} \\otimes \\mathcal{I}_Z)`` certifies
 surjectivity immediately.
@@ -724,6 +724,13 @@ true
 
 julia> is_restriction_surjective(Z, structure_sheaf(X))  # constants do not interpolate
 false
+
+julia> X = product(projective_space(1), projective_space(1));
+
+julia> Z = zero_locus(line_bundle(X, [1, 0]));
+
+julia> is_restriction_surjective(Z, line_bundle(X, [1, -2]))
+missing
 ```
 """
 function is_restriction_surjective(Z::ZeroLocus, F::CompletelyReducibleBundle)
@@ -741,12 +748,12 @@ function is_restriction_surjective(Z::ZeroLocus, F::CompletelyReducibleBundle)
   is_determined(target_dimension) && target_dimension.constant > source_dimension &&
     return false
   image_dimension = source_dimension - ideal_cohomology[0]
-  is_determined(image_dimension) && is_determined(target_dimension) || return nothing
+  is_determined(image_dimension) && is_determined(target_dimension) || return missing
   image_dimension == target_dimension
 end
 
 """
-    is_locally_complete(Z::ZeroLocus) -> Union{Bool,Nothing}
+    is_locally_complete(Z::ZeroLocus) -> Union{Bool,Missing}
 
 Check cohomological certificates for local completeness of the family of
 sections of the defining bundle at a smooth regular zero locus `Z`.
@@ -760,9 +767,9 @@ Returns `false` when both dimensions are determined and
 ``\\mathrm{h}^1(Z, \\mathrm{T}_X|_Z) > \\mathrm{h}^1(Z, \\mathcal{E}|_Z)``.
 The normal sequence then forces a nonzero cokernel of the Kodaira–Spencer map,
 so some abstract infinitesimal deformations cannot come from varying sections.
-Otherwise returns `nothing`: neither certificate decides completeness.
-For `codimension(Z) == 0`, returns `true` immediately: ``Z = X = G/P``
-is infinitesimally rigid, so its constant family is locally complete.
+Returns `missing` if neither test decides completeness.
+For `codimension(Z) == 0`, returns `true` immediately because
+``Z = X = G/P`` is infinitesimally rigid.
 
 The restriction and normal sequences give the Kodaira–Spencer map
 
@@ -825,11 +832,12 @@ function is_locally_complete(Z::ZeroLocus)
         ambient_h1.constant > normal_h1.constant
         return false
       end
-      return nothing
+      return missing
     end
   end
 
-  is_restriction_surjective(Z, defining_bundle(Z)) === true ? true : nothing
+  # Surjectivity suffices. Failure to extend a section does not rule out completeness.
+  return is_restriction_surjective(Z, defining_bundle(Z)) === true ? true : missing
 end
 
 function Base.show(io::IO, F::ZeroLocusBundle)
