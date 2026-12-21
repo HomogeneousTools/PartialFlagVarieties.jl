@@ -124,7 +124,7 @@ tangent and cotangent sequences.
     `cohomology(exterior_power(cotangent_bundle(Z), p))` evaluates that one
     bundle from its presentation. For a smooth complete intersection in
     projective space, [Flenner's formulas](../math.md#Complete-intersections-in-projective-space)
-    give exact Hodge numbers and tangent bundle cohomology in characteristic zero.
+    give exact Hodge numbers and tangent bundle cohomology.
     In the general case, `hodge_numbers(Z)` caches terms shared by
     different values of `p`, replaces the top exterior power by adjunction,
     and combines rows using Serre duality, Lefschetz constraints, exact Euler

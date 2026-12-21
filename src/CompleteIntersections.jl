@@ -1,6 +1,6 @@
 # Twisted Hodge numbers of smooth complete intersections in projective space.
 # Flenner, Divisorenklassengruppen quasihomogener Singularitäten (1981),
-# §§8.8–8.11, with all weights one and in characteristic zero.
+# §§8.8–8.11, with all weights equal to one.
 
 # Return the multidegree after eliminating linear equations, or nothing if
 # this presentation is not a complete intersection in projective space.

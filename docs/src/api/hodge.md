@@ -23,9 +23,9 @@ The aliases `hodge_numbers_symbolic` and `hodge_numbers_les` use the same conven
 
 Use `parent(H)` to access the underlying ordinary one-based matrix.
 
-For a smooth [complete intersection in projective space](../math.md#Complete-intersections-in-projective-space)
-in characteristic zero, every entry is determined. For instance, on an intersection
-of two quadrics in ``\mathbb{P}^5`` the tangent bundle is ``\Omega^2_Z(2)``.
+For a smooth [complete intersection in projective space](../math.md#Complete-intersections-in-projective-space),
+every entry is determined. For instance, on an intersection of two quadrics
+in ``\mathbb{P}^5`` the tangent bundle is ``\Omega^2_Z(2)``.
 
 ```jldoctest
 julia> using PartialFlagVarieties
