@@ -692,10 +692,10 @@ end
 
 """
     is_rigid(X::PartialFlagVariety) -> Bool
-    is_rigid(Z::ZeroLocus) -> Union{Bool,Nothing}
+    is_rigid(Z::ZeroLocus) -> Union{Bool,Missing}
 
 Test infinitesimal rigidity. Return `true` if the tangent cohomology in
-degree one vanishes, `false` if it is provably nonzero, and `nothing` if
+degree one vanishes, `false` if it is provably nonzero, and `missing` if
 the computation is inconclusive. A nonzero first-order deformation may be
 obstructed in higher order.
 
@@ -727,8 +727,8 @@ false
 
 julia> S = spinor_bundle(OGr(3, 10), :plus);
 
-julia> isnothing(is_rigid(zero_locus(S + S)))
-true
+julia> is_rigid(zero_locus(S + S))
+missing
 ```
 
 Frassineti and Manivel list the last example in Table 2 of
@@ -756,7 +756,7 @@ function is_rigid(Z::ZeroLocus)
   for lower_bound in (H[1], H[1] - H[0])
     lower_bound.constant > 0 && all(>=(0), values(lower_bound.coeffs)) && return false
   end
-  return nothing
+  return missing
 end
 
 function Base.show(io::IO, F::ZeroLocusBundle)

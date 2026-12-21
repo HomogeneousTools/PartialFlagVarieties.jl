@@ -3420,8 +3420,8 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # computation is inconclusive.
     Y = OGr(3, 10)
     Sp, Sm = spinor_bundle(Y, :plus), spinor_bundle(Y, :minus)
-    @test is_rigid(zero_locus(Sp + Sp)) === nothing
-    @test is_rigid(zero_locus(Sp + Sm)) === nothing
+    @test is_rigid(zero_locus(Sp + Sp)) === missing
+    @test is_rigid(zero_locus(Sp + Sm)) === missing
   end
 
   @testset "ZeroLocus: tangent-bundle cohomology" begin
