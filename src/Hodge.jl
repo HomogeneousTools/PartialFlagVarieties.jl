@@ -398,7 +398,7 @@ julia> h[2, 1]
 """
 function hodge_numbers(Z::ZeroLocus)
   if _is_projective_complete_intersection(Z)
-    return OffsetMatrix(_complete_intersection_hodge(Z, 0), -1, -1)
+    return _complete_intersection_hodge(Z, 0)
   end
 
   # A product Z = Z_1 × ⋯ × Z_k has Hodge diamond the Künneth convolution of the
@@ -1003,8 +1003,7 @@ function twisted_hodge_numbers(
 )
   if _is_projective_complete_intersection(Z) && variety(L) == ambient_variety(Z) &&
     rank(L) == 1
-    M = _complete_intersection_hodge(Z, only(picard_degrees(L)))
-    return OffsetMatrix(M, -1, -1)
+    return _complete_intersection_hodge(Z, only(picard_degrees(L)))
   end
   M = _twisted_hodge_symbolic(Z, L, Ref(0))
   OffsetMatrix(_renumber_variables!(M), -1, -1)
@@ -1111,7 +1110,7 @@ function hochschild_cohomology(Z::ZeroLocus)
   if _is_projective_complete_intersection(Z)
     # ∧ᵖT_Z = Ω^{d-p}_Z ⊗ ω_Z^∨, so reverse the rows of the exact table.
     M = _complete_intersection_hodge(Z, fano_index(Z))
-    return PolyvectorParallelogram(reverse(M; dims=1), dimension(Z))
+    return PolyvectorParallelogram(reverse(parent(M); dims=1), dimension(Z))
   end
 
   # T_{A×B} = T_A ⊞ T_B, so the polyvector parallelogram of a product is the
