@@ -634,7 +634,8 @@ function is_exceptional_pair(
   return is_acyclic(restrict(Z, dual(F) ⊗ E))
 end
 
-# Like all, but an inconclusive check must not hide a later failure.
+# Base.all supports missing and throws on nothing. Our predicates use nothing
+# for an undecided test, so keep looking for a definitive false.
 function _all_true(results; init=true)
   init === false && return false
   status = init
