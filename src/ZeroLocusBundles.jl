@@ -701,11 +701,14 @@ surjectivity, and `missing` when it is inconclusive.
 
 Vanishing of ``\\mathrm{H}^1(X, \\mathcal{F} \\otimes \\mathcal{I}_Z)`` certifies
 surjectivity immediately.
-Otherwise, the kernel of restriction is
-``\\mathrm{H}^0(X, \\mathcal{F} \\otimes \\mathcal{I}_Z)``:
-when the source, kernel, and target dimensions are determined, rank–nullity
-decides surjectivity without assuming ``\\mathrm{H}^1(X, \\mathcal{F}) = 0``.
+Restriction cannot be surjective if
+``\\mathrm{h}^1(X, \\mathcal{F} \\otimes \\mathcal{I}_Z) > \\mathrm{h}^1(X, \\mathcal{F})``.
 Nonvanishing of the ideal-sheaf group alone does not imply failure.
+
+The kernel of restriction is
+``\\mathrm{H}^0(X, \\mathcal{F} \\otimes \\mathcal{I}_Z)``.
+When the source, kernel, and target dimensions are determined, rank–nullity
+decides surjectivity without assuming ``\\mathrm{H}^1(X, \\mathcal{F}) = 0``.
 
 This uses the same section-free data as [`restrict`](@ref).
 It makes no generic maximal-rank assumption.
@@ -743,16 +746,20 @@ function is_restriction_surjective(Z::ZeroLocus, F::CompletelyReducibleBundle)
   ideal_cohomology = _ideal_sheaf_cohomology(Z, F)
   ideal_cohomology[1] == 0 && return true
 
+  # A nonzero kernel is forced if even the lower bound for h¹(F ⊗ I_Z)
+  # exceeds h¹(F). All free cohomology parameters are nonnegative.
+  H = cohomology(F)
+  ideal_cohomology[1].constant > H[1] &&
+    all(>=(0), values(ideal_cohomology[1].coeffs)) && return false
+
   target_dimension = cohomology(restrict(Z, F))[0]
   target_dimension == 0 && return true
 
   # A larger target rules out surjectivity even if the kernel dimension is unknown.
-  source_dimension = cohomology(F)[0]
-  is_determined(target_dimension) && target_dimension.constant > source_dimension &&
-    return false
+  is_determined(target_dimension) && target_dimension.constant > H[0] && return false
 
   # The kernel of restriction consists of the sections vanishing on Z.
-  image_dimension = source_dimension - ideal_cohomology[0]
+  image_dimension = H[0] - ideal_cohomology[0]
   # The two cohomology computations assign their symbolic parameters independently.
   is_determined(image_dimension) && is_determined(target_dimension) || return missing
   image_dimension == target_dimension

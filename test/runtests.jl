@@ -3564,7 +3564,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     F = line_bundle(X, 3) ⊕ line_bundle(X, -1)
     @test is_restriction_surjective(Z, F) === false
 
-    # Rank–nullity proves failure even though the ambient H¹ is nonzero.
+    # A negative line bundle has no sections to interpolate at a point.
     point = zero_locus(line_bundle(X, 1))
     @test is_restriction_surjective(point, line_bundle(X, -2)) === false
 
@@ -3573,6 +3573,16 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     X = product(projective_space(1), projective_space(1))
     Z = zero_locus(line_bundle(X, [1, 0]))
     @test is_restriction_surjective(Z, line_bundle(X, [1, -2])) === missing
+
+    # On a (1, 1) curve, O(-2, 2) is trivial. The target dimension is
+    # symbolic, but h¹(F ⊗ I_Z) = 4 > 3 = h¹(F) proves failure.
+    Z = zero_locus(line_bundle(X, [1, 1]))
+    @test is_restriction_surjective(Z, line_bundle(X, [-2, 2])) === false
+
+    # O(1, 0) cannot separate two points on a fibre of the first projection.
+    # Here h¹(F ⊗ I_Z) = 1 + x and h¹(F) = 0.
+    E = direct_sum(line_bundle(X, [1, 0]), line_bundle(X, [0, 2]))
+    @test is_restriction_surjective(zero_locus(E), line_bundle(X, [1, 0])) === false
 
     # The source is too small even if the kernel dimension is undetermined.
     E = direct_sum(line_bundle(X, [2, 0]), line_bundle(X, [0, 2]))

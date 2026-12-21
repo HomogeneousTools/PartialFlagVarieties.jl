@@ -175,9 +175,12 @@ It returns `true` or `false` when the computation decides surjectivity and
 `missing` otherwise.
 For ``\mathcal{F} = \mathcal{O}_X(m)``, this tests whether degree-``m`` ambient
 sections give a complete linear system on `Z`.
-The kernel consists of the sections of
-``\mathcal{F} \otimes \mathcal{I}_Z``, so it also supplies the rank calculation
-when the cohomology dimensions are determined.
+The kernel consists of the sections of ``\mathcal{F} \otimes \mathcal{I}_Z``,
+so its dimension determines the rank of restriction.
+The cokernel is the kernel of the map
+``\mathrm{H}^1(X, \mathcal{F} \otimes \mathcal{I}_Z) \to \mathrm{H}^1(X, \mathcal{F})``.
+If the source of this map has larger dimension than its target, restriction
+cannot be surjective.
 
 ```@docs
 is_restriction_surjective
