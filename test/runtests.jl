@@ -2857,6 +2857,13 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test all(is_determined, hochschild_cohomology(Z).data)
     @test length(cohomology(tangent_bundle(Z))) == dimension(Z) + 1
 
+    # The Koszul resolution on ℙ³ × ℙ³ leaves (1, x, x, 1) for O_{C × S}.
+    # Künneth gives x = 1 for an elliptic curve C and a K3 surface S.
+    P = projective_space(3)
+    C = zero_locus(2 * line_bundle(P, 2))
+    S = zero_locus(line_bundle(P, 4))
+    @test cohomology(structure_sheaf(product(C, S))).entries == AffineExpr.([1, 1, 1, 1])
+
     # Topological χ is multiplicative over the product.
     @test euler_characteristic(Z) == euler_characteristic(W) * euler_characteristic(P1)
 

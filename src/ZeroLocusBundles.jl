@@ -683,18 +683,18 @@ function cohomology(F::ZeroLocusBundle)
     all(is_determined, tangent_row) && return Cohomology{AffineExpr}(tangent_row, d)
   end
 
-  var_counter = Ref(0)
+  # Even a single restricted bundle, such as O_Z, can split as an external product.
+  kunneth_cohomology = _kunneth_cohomology(F)
+  kunneth_cohomology === nothing || return kunneth_cohomology
 
   # A degree-zero presentation is just a direct sum of restricted ambient
   # bundles, so no presentation LES or extra constraints are needed.
+  var_counter = Ref(0)
   if length(F.presentation.terms) == 1 && haskey(F.presentation.terms, 0)
     entries = _presentation_term_cohomology(Z, F.presentation.terms[0], var_counter)
     _renumber_variables!(entries)
     return Cohomology{AffineExpr}(entries, d)
   end
-
-  kunneth_cohomology = _kunneth_cohomology(F)
-  kunneth_cohomology === nothing || return kunneth_cohomology
 
   entries, inequalities = _cohomology_from_presentation(F, var_counter)
   entry_count = length(entries)
