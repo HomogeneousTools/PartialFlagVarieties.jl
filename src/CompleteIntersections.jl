@@ -75,7 +75,9 @@ function _complete_intersection_hodge(Z::ZeroLocus, twist::Int)
     for (s, c) in rows[p + 1]
       term = c * binomial(N + j - s, N)
       χ += term
-      j > 0 && s <= j && (h0 += term)
+      if j > 0 && s <= j
+        h0 += term
+      end
     end
     M[p + 1, 1] = AffineExpr(h0)
 
