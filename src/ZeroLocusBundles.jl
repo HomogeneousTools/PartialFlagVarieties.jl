@@ -690,6 +690,75 @@ function cohomology(F::ZeroLocusBundle)
   Cohomology{AffineExpr}(entries, d)
 end
 
+"""
+    is_rigid(X::PartialFlagVariety) -> Bool
+    is_rigid(Z::ZeroLocus) -> Union{Bool,Missing}
+
+Test infinitesimal rigidity. Return `true` if the tangent cohomology in
+degree one vanishes, `false` if it is provably nonzero, and `missing` if
+the computation is inconclusive. A nonzero first-order deformation may be
+obstructed in higher order.
+
+Partial flag varieties are infinitesimally rigid by Bott's theorem.
+For a smooth regular zero locus in an ambient variety of Picard rank one,
+`fano_index(Z) >= dimension(Z)` identifies projective spaces and smooth
+quadrics by the [Kobayashi–Ochiai theorem](https://doi.org/10.1215/kjm/1250523432).
+
+Otherwise the test uses [`cohomology`](@ref) of the tangent bundle.
+For smooth complete intersections in projective space,
+[`twisted_hodge_numbers`](@ref) determines this cohomology exactly.
+When the result is symbolic, a positive lower bound for h¹(T) or
+h¹(T) − h⁰(T) also certifies `false`.
+
+# Examples
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> is_rigid(Gr(2, 5))
+true
+
+julia> P = projective_space(4);
+
+julia> is_rigid(zero_locus(line_bundle(P, 2)))
+true
+
+julia> is_rigid(zero_locus(line_bundle(P, 3)))
+false
+
+julia> S = spinor_bundle(OGr(3, 10), :plus);
+
+julia> is_rigid(zero_locus(S + S))
+missing
+```
+
+Frassineti and Manivel list the last example in Table 2 of
+[*Spinorial Fano manifolds*](https://arxiv.org/abs/2605.28712) and prove
+its local rigidity in Theorem A. Here the computation leaves the rank of
+the map on global sections in the normal sequence undetermined.
+"""
+function is_rigid(::PartialFlagVariety)
+  return true
+end
+
+function is_rigid(Z::ZeroLocus)
+  (dimension(Z) == 0 || codimension(Z) == 0) && return true
+
+  # Adjunction gives a multiple of the restricted ample generator.
+  # Kobayashi–Ochiai applies even if the Picard rank jumps on Z.
+  if picard_rank(ambient_variety(Z)) == 1 && fano_index(Z) >= dimension(Z)
+    return true
+  end
+
+  H = cohomology(tangent_bundle(Z))
+  is_determined(H[1]) && return H[1] == 0
+
+  # Both h⁰(T) and every free cohomology parameter are nonnegative.
+  for lower_bound in (H[1], H[1] - H[0])
+    lower_bound.constant > 0 && all(>=(0), values(lower_bound.coeffs)) && return false
+  end
+  return missing
+end
+
 function Base.show(io::IO, F::ZeroLocusBundle)
   print(io, "Bundle(rank $(rank(F)) on ")
   show(io, variety(F))
