@@ -4304,10 +4304,25 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
     @test PartialFlagVarieties.clear_caches!() === nothing
 
-    PartialFlagVarieties.configure_caches!(budget=64 * 1024 * 1024)
+    budget = 64 * 1024^2
+    PartialFlagVarieties.configure_caches!(; budget)
     info_small = PartialFlagVarieties.cache_info()
     @test info_small.tensor_product.maxsize > 0
+    @test info_small.projective_dual.maxsize == round(Int, budget * 0.10 * 0.05)
+    @test info_small.sequence_status.maxsize == round(Int, budget * 0.10 * 0.10)
+    # Each cache's byte limit is rounded independently.
+    @test abs(sum(c.maxsize for c in info_small) - budget) <= length(info_small)
 
+    P = projective_space(2)
+    @test is_exceptional_sequence([structure_sheaf(P)], zero_locus(line_bundle(P, 1)))
+    @test PartialFlagVarieties.cache_info().sequence_status.currentsize > 0
+    PartialFlagVarieties.clear_caches!()
+    @test all(c -> iszero(c.currentsize), PartialFlagVarieties.cache_info())
+
+    # A result larger than its budget must still be returned to the caller.
+    PartialFlagVarieties.configure_caches!(; budget, structural_frac=0.0)
+    @test projective_dual_degree(P, line_bundle(P, 2)) == 3
+    @test iszero(PartialFlagVarieties.cache_info().projective_dual.currentsize)
     @test PartialFlagVarieties.configure_caches!() === nothing
   end
 end  # @testset "PartialFlagVarieties.jl"

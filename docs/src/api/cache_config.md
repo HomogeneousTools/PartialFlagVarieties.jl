@@ -2,16 +2,22 @@
 
 Runtime management of the LRU caches that accelerate repeated computations.
 
-The package caches five categories of data using in-memory LRU eviction
-(via [LRUCache.jl](https://github.com/JuliaCollections/LRUCache.jl)):
+The package uses [LRUCache.jl](https://github.com/JuliaCollections/LRUCache.jl)
+to evict the least recently used entries when a cache reaches its budget.
+Each row corresponds to a field of `cache_info()`.
 
 | Cache | Contents |
 |:------|:---------|
 | `marked_dynkin` | Structural invariants of `MarkedDynkinType` values |
 | `tangent_reps` | Tangent bundle decompositions into `IrrepLevi` |
 | `cotangent_reps` | Cotangent bundle decompositions |
-| `tensor_product` | Tensor products of `IrrepLevi` (the hot path) |
+| `cotangent_powers` | Exterior powers of completely reducible cotangent bundles |
+| `filtered_cotangent_powers` | Exterior powers of filtered cotangent bundles |
+| `sequence_status` | Exceptionality and strong exceptionality of restricted sequences |
+| `projective_dual` | Degree and defect of the dual for a given embedding |
+| `tensor_product` | Tensor products of `IrrepLevi` |
 | `bwb_pair` | Borel–Weil–Bott pair lookups |
+| `bwb_weight` | Borel–Weil–Bott results for individual weights |
 
 By default the total cache budget is determined automatically from available
 system memory. Use [`PartialFlagVarieties.configure_caches!`](@ref) to override, or set persistent
