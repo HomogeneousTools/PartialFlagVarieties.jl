@@ -664,6 +664,28 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test total_bundle(mixed_left) == external_tensor_product(total_bundle(F), M)
     @test total_bundle(mixed_right) == external_tensor_product(L, total_bundle(G))
     @test iszero(external_tensor_product(F, zero_bundle(Y)))
+
+    mixed_factors = only(
+      PartialFlagVarieties._factor_ambient_bundle_on_product(
+        mixed_left, variety(F), variety(M)
+      ),
+    )
+    @test external_tensor_product(mixed_factors...) == mixed_left
+
+    H = filtered_tangent_bundle(full_flag_variety(TypeB{2}))
+    FH = external_tensor_product(F, H)
+    filtered_factors = only(
+      PartialFlagVarieties._factor_ambient_bundle_on_product(FH, variety(F), variety(H))
+    )
+    @test external_tensor_product(filtered_factors...) == FH
+
+    one_step_product = external_tensor_product(G, G)
+    one_step_factors = only(
+      PartialFlagVarieties._factor_ambient_bundle_on_product(
+        one_step_product, variety(G), variety(G)
+      ),
+    )
+    @test external_tensor_product(one_step_factors...) == total_bundle(one_step_product)
   end
 
   @testset "Twist" begin
@@ -2416,6 +2438,45 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   end
 
   @testset "Bundles on zero loci: external operations" begin
+    # An external tensor product has rectangular support, additive degrees,
+    # and rank-one multiplicities in its left/right factor grid.
+    factor_terms = PartialFlagVarieties._factor_product_terms
+    term_components = PartialFlagVarieties._product_term_components
+    add_term! = PartialFlagVarieties._add_product_term!
+    product_terms = Dict(
+      (:a, :x) => (1, 6),
+      (:a, :y) => (4, 8),
+      (:b, :x) => (2, 15),
+      (:b, :y) => (5, 20),
+    )
+    left_data, right_data = factor_terms(product_terms)
+    for ((left, right), (degree, multiplicity)) in product_terms
+      left_degree, left_multiplicity = left_data[left]
+      right_degree, right_multiplicity = right_data[right]
+      @test degree == left_degree + right_degree
+      @test multiplicity == left_multiplicity * right_multiplicity
+    end
+
+    disconnected_terms = merge(product_terms, Dict((:c, :z) => (0, 1)))
+    @test sort!(length.(term_components(disconnected_terms))) == [1, 4]
+    incomplete_terms = copy(product_terms)
+    delete!(incomplete_terms, (:b, :y))
+    @test all(
+      isnothing ∘ factor_terms,
+      (
+        empty(product_terms),
+        incomplete_terms,
+        merge(product_terms, Dict((:b, :y) => (6, 20))),
+        merge(product_terms, Dict((:b, :y) => (5, 21))),
+      ),
+    )
+
+    repeated_term = Dict{Tuple{Symbol,Symbol},Tuple{Int,Int}}()
+    @test add_term!(repeated_term, (:a, :x), 2, 3)
+    @test add_term!(repeated_term, (:a, :x), 2, 4)
+    @test repeated_term[(:a, :x)] == (2, 7)
+    @test !add_term!(repeated_term, (:a, :x), 3)
+
     Z = zero_locus(line_bundle(projective_space(2), 1))
     W = zero_locus(line_bundle(projective_space(2), 2))
     ZW = product(Z, W)
@@ -2449,6 +2510,45 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test euler_characteristic(tangent_sum) ==
       euler_characteristic(TZ) * euler_characteristic(structure_sheaf(W)) +
           euler_characteristic(structure_sheaf(Z)) * euler_characteristic(TW)
+
+    quartic_ambient = projective_space(3)
+    quartic = zero_locus(line_bundle(quartic_ambient, 4))
+    tangent_quartic = tangent_bundle(quartic)
+    tangent_box_square = external_tensor_product(tangent_quartic, tangent_quartic)
+    tangent_box_sum = external_direct_sum(tangent_quartic, tangent_quartic)
+    @test cohomology(tangent_box_square).entries == AffineExpr.([0, 0, 400, 0, 0])
+    @test cohomology(tangent_box_sum).entries == AffineExpr.([0, 40, 0, 40, 0])
+
+    product_ambient = product(quartic_ambient, quartic_ambient)
+    manual_locus = zero_locus(
+      direct_sum(
+        line_bundle(product_ambient, [4, 0]),
+        line_bundle(product_ambient, [0, 4]),
+      ),
+    )
+    nonfactorable_filtration = FilteredBundle(
+      product_ambient,
+      CompletelyReducibleBundle[
+        line_bundle(product_ambient, [1, 0]),
+        line_bundle(product_ambient, [0, 1]),
+      ],
+    )
+    @test isnothing(
+      PartialFlagVarieties._kunneth_decomposition(
+        restrict(manual_locus, nonfactorable_filtration)
+      ),
+    )
+
+    manual_ambient_bundle = direct_sum(
+      direct_sum(
+        structure_sheaf(product_ambient),
+        line_bundle(product_ambient, [1, 0]),
+      ),
+      line_bundle(product_ambient, [0, 1]),
+    )
+    manual_bundle = restrict(manual_locus, manual_ambient_bundle)
+    @test manual_locus == product(quartic, quartic)
+    @test cohomology(manual_bundle).entries == AffineExpr.([9, 0, 10, 0, 1])
   end
 
   # The zero locus of a section of O(1) on the Cayley plane OP² = E6/P1
@@ -2536,17 +2636,6 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     E = 2 * line_bundle(X5, 3)
     @test is_calabi_yau(zero_locus(E)) == true
     @test is_strict_calabi_yau(zero_locus(E)) == true
-
-    # An elliptic curve times a K3 surface has h¹(O) = h²(O) = 1 by Künneth.
-    # The Koszul resolution on ℙ³ × ℙ³ only gives (1, x, x, 1).
-    P = projective_space(3)
-    C = zero_locus(2 * line_bundle(P, 2))
-    S = zero_locus(line_bundle(P, 4))
-    Z = product(C, S)
-    @test is_calabi_yau(Z)
-    @test !is_determined(cohomology(structure_sheaf(Z)))
-    @test is_strict_calabi_yau(Z) === missing
-    @test cohomology(tangent_bundle(Z))[0] == 1
   end
 
   @testset "ZeroLocus: is_strongly_fano" begin
@@ -2767,6 +2856,17 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # Polyvectors and tangent-bundle cohomology also come out via Künneth.
     @test all(is_determined, hochschild_cohomology(Z).data)
     @test length(cohomology(tangent_bundle(Z))) == dimension(Z) + 1
+
+    # The Koszul resolution on ℙ³ × ℙ³ leaves (1, x, x, 1) for O_{C × S}.
+    # Künneth gives x = 1 for an elliptic curve C and a K3 surface S.
+    P = projective_space(3)
+    C = zero_locus(2 * line_bundle(P, 2))
+    S = zero_locus(line_bundle(P, 4))
+    CS = product(C, S)
+    @test cohomology(structure_sheaf(CS)).entries == AffineExpr.([1, 1, 1, 1])
+    @test is_calabi_yau(CS)
+    @test is_strict_calabi_yau(CS) === false
+    @test cohomology(tangent_bundle(CS))[0] == 1
 
     # Topological χ is multiplicative over the product.
     @test euler_characteristic(Z) == euler_characteristic(W) * euler_characteristic(P1)
@@ -3538,6 +3638,137 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       @test H.entries == AffineExpr.(expected)
       @test PartialFlagVarieties._alternating_sum(H.entries) ==
         euler_characteristic(tangent_bundle(Z))
+    end
+  end
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  #  Local completeness of families of zero loci (issue #29)
+  # ═══════════════════════════════════════════════════════════════════════════
+
+  @testset "ZeroLocus: twisted ideal-sheaf cohomology" begin
+    X = projective_space(3)
+    Z = zero_locus(line_bundle(X, 4))
+    # I_Z = O(-4) has H³ = k, above the dimension of the quartic surface.
+    H = PartialFlagVarieties._ideal_sheaf_cohomology(Z, structure_sheaf(X))
+    @test [H[i] for i in 0:3] == AffineExpr.([0, 0, 0, 1])
+    @test_throws ArgumentError PartialFlagVarieties._ideal_sheaf_cohomology(
+      Z, structure_sheaf(projective_space(2))
+    )
+
+    # With no defining equations, Z = X and I_Z = 0.
+    H = PartialFlagVarieties._ideal_sheaf_cohomology(
+      zero_locus(zero_bundle(X)), line_bundle(X, 1)
+    )
+    @test all(H[i] == 0 for i in 0:3)
+  end
+
+  @testset "ZeroLocus: surjectivity of section restriction" begin
+    X = projective_space(1)
+    Z = zero_locus(line_bundle(X, 2))
+    @test is_restriction_surjective(Z, line_bundle(X, 1)) === true
+    @test is_restriction_surjective(Z, structure_sheaf(X)) === false
+    @test is_restriction_surjective(Z, zero_bundle(X)) === true
+
+    # The source and target both have dimension four, but the cubic
+    # summand has a two-dimensional restriction kernel. Counting source
+    # sections alone cannot detect this failure of interpolation.
+    F = line_bundle(X, 3) ⊕ line_bundle(X, -1)
+    @test is_restriction_surjective(Z, F) === false
+
+    # A negative line bundle has no sections to interpolate at a point.
+    point = zero_locus(line_bundle(X, 1))
+    @test is_restriction_surjective(point, line_bundle(X, -2)) === false
+
+    # A nonzero H¹(F ⊗ I_Z) is insufficient to prove failure when H¹(F) is
+    # nonzero as well. The unresolved map ranks must remain inconclusive.
+    X = product(projective_space(1), projective_space(1))
+    Z = zero_locus(line_bundle(X, [1, 0]))
+    @test is_restriction_surjective(Z, line_bundle(X, [1, -2])) === missing
+
+    # On a (1, 1) curve, O(-2, 2) is trivial. The target dimension is
+    # symbolic, but h¹(F ⊗ I_Z) = 4 > 3 = h¹(F) proves failure.
+    Z = zero_locus(line_bundle(X, [1, 1]))
+    @test is_restriction_surjective(Z, line_bundle(X, [-2, 2])) === false
+
+    # O(1, 0) cannot separate two points on a fibre of the first projection.
+    # Here h¹(F ⊗ I_Z) = 1 + x and h¹(F) = 0.
+    E = direct_sum(line_bundle(X, [1, 0]), line_bundle(X, [0, 2]))
+    @test is_restriction_surjective(zero_locus(E), line_bundle(X, [1, 0])) === false
+
+    # The source is too small even if the kernel dimension is undetermined.
+    E = direct_sum(line_bundle(X, [2, 0]), line_bundle(X, [0, 2]))
+    @test is_restriction_surjective(zero_locus(E), E) === false
+
+    # Identity restrictions are surjective for every twist, after checking
+    # that the twist actually belongs to the ambient variety.
+    X = projective_space(2)
+    Z = zero_locus(zero_bundle(X))
+    @test is_restriction_surjective(Z, line_bundle(X, -3)) === true
+    @test_throws ArgumentError is_restriction_surjective(
+      Z, structure_sheaf(projective_space(1))
+    )
+  end
+
+  @testset "ZeroLocus: local completeness" begin
+    # Hypersurfaces: a cubic threefold and a quintic Calabi–Yau threefold.
+    for degree in (3, 5)
+      Z = zero_locus(line_bundle(projective_space(4), degree))
+      @test is_locally_complete(Z) === true
+    end
+
+    # A rank-two Koszul resolution, rather than just the hypersurface case.
+    X = projective_space(5)
+    Z = zero_locus(direct_sum(line_bundle(X, 2), line_bundle(X, 3)))
+    @test is_locally_complete(Z) === true
+
+    # Quartic K3s have an abstract deformation direction outside the polarized
+    # family, detected by the normal-sequence dimension obstruction.
+    K3 = zero_locus(line_bundle(projective_space(3), 4))
+    @test is_locally_complete(K3) === false
+
+    # Frassineti, arXiv:2609.09310, Propositions 5.1–5.3: the first two
+    # section models are complete, while the third misses a deformation.
+    X = OGr(3, 9)
+    S = spinor_bundle(X)
+    @test is_locally_complete(zero_locus(S ⊕ S ⊕ S ⊕ S)) === true
+    X = OGr(5, 10)
+    L = line_bundle(X, 1)
+    E = line_bundle(X, 2) ⊕ L ⊕ L ⊕ L ⊕ L ⊕ L
+    @test is_locally_complete(zero_locus(E)) === true
+    X = OGr(2, 7)
+    Z = zero_locus(symmetric_power(spinor_bundle(X), 2))
+    @test cohomology(restrict(Z, filtered_tangent_bundle(X)))[1] == 1
+    @test cohomology(normal_bundle(Z))[1] == 0
+    @test is_locally_complete(Z) === false
+
+    # Symbolic H¹ of the restricted ambient tangent must not be interpreted
+    # as a positive dimension, even when H¹ of the normal bundle vanishes.
+    X = SGr(2, 8)
+    E =
+      CompletelyReducibleBundle(X, fundamental_weight(TypeC{4}, 4)) ⊕
+      dual(universal_subbundle(X))
+    @test is_locally_complete(zero_locus(E)) === missing
+
+    # Equations from P² cannot move the two disjoint lines independently,
+    # but their union is abstractly rigid.
+    X = product(projective_space(1), projective_space(2))
+    E = direct_sum(line_bundle(X, [2, 0]), line_bundle(X, [0, 1]))
+    Z = zero_locus(E)
+    @test is_restriction_surjective(Z, E) === false
+    @test is_rigid(Z) === true
+    @test is_locally_complete(Z) === true
+
+    # A finite set of points is rigid even when restriction fails.
+    @test is_locally_complete(zero_locus(line_bundle(projective_space(1), 2))) === true
+    X = product(projective_space(1), projective_space(1))
+    E = direct_sum(line_bundle(X, [2, 0]), line_bundle(X, [0, 2]))
+    @test is_locally_complete(zero_locus(E)) === true
+
+    # G/P is rigid even when the filtered cohomology solver cannot determine
+    # H¹(T_X). The rank-zero case must bypass that solver.
+    @test is_locally_complete(zero_locus(zero_bundle(projective_space(2)))) === true
+    for X in (full_flag_variety(TypeB{2}), full_flag_variety(TypeG2))
+      @test is_locally_complete(zero_locus(zero_bundle(X))) === true
     end
   end
 

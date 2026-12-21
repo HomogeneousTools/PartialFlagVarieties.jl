@@ -120,6 +120,18 @@ Exterior and symmetric powers use the derived graded-power formula, so they
 also work for arbitrary composite presentations rather than only for the
 tangent and cotangent sequences.
 
+Before invoking the generic long-exact-sequence solver, `cohomology` checks
+whether the zero locus splits and whether the current presentation is a
+direct sum of external tensor products. If so, and the factor cohomology is
+determined, it applies the Künneth formula. This is structural recognition:
+the optimization also applies when the locus and bundle merely have the
+factorable form, regardless of whether `product` or an `external_*` constructor
+created them. Concretely, the recognizer groups terms sharing a factor and
+checks that each group forms the rectangular grid of an external tensor
+product: its presentation degrees must split as sums of factor degrees and its
+multiplicities as products of factor multiplicities. Ambiguous or nonfactorable
+presentations safely use the generic solver.
+
 !!! note "Generic bundle cohomology versus the Hodge engine"
     `cohomology(exterior_power(cotangent_bundle(Z), p))` evaluates that one
     bundle from its presentation. For a smooth complete intersection in
@@ -167,14 +179,64 @@ hilbert_polynomial(::ZeroLocus, ::CompletelyReducibleBundle)
 fano_index(::ZeroLocus)
 ```
 
+## Restriction of sections
+
+[`is_restriction_surjective`](@ref) checks whether all sections of an ambient
+bundle restricted to `Z` extend to the ambient variety.
+It returns `true` or `false` when the computation decides surjectivity and
+`missing` otherwise.
+For ``\mathcal{F} = \mathcal{O}_X(m)``, this tests whether degree-``m`` ambient
+sections give a complete linear system on `Z`.
+The kernel consists of the sections of ``\mathcal{F} \otimes \mathcal{I}_Z``,
+so its dimension determines the rank of restriction.
+The cokernel is the kernel of the map
+``\mathrm{H}^1(X, \mathcal{F} \otimes \mathcal{I}_Z) \to \mathrm{H}^1(X, \mathcal{F})``.
+If the source of this map has larger dimension than its target, restriction
+cannot be surjective.
+
+```@docs
+is_restriction_surjective
+```
+
+## Local completeness
+
+[`is_locally_complete`](@ref) checks whether varying the defining section
+induces every abstract infinitesimal deformation of a smooth regular zero
+locus ``Z``. Equivalently, it tests surjectivity of the Kodaira–Spencer map
+to ``\mathrm{H}^1(Z, \mathrm{T}_Z)``.
+Surjectivity implies local completeness for the smooth family of regular sections.
+
+The test combines ``\mathrm{H}^1(Z, \mathrm{T}_X|_Z) = 0`` with
+[`is_restriction_surjective(Z, defining_bundle(Z))`](@ref is_restriction_surjective).
+The vanishing makes the connecting map of the normal sequence surjective.
+If restriction is also surjective, the composition is surjective and the
+test returns `true`.
+If [`is_rigid`](@ref) proves that the target vanishes, the test returns
+`true` even when some normal sections do not extend.
+
+The test returns `false` when
+``\mathrm{h}^1(Z, \mathrm{T}_X|_Z) > \mathrm{h}^1(Z, \mathcal{E}|_Z)``.
+The normal sequence then forces a nonzero cokernel of the Kodaira–Spencer map.
+For example, the fourfold cut out by `symmetric_power(spinor_bundle(OGr(2, 7)), 2)`
+has these dimensions equal to 1 and 0, so its section model misses an
+infinitesimal deformation.
+The test returns `missing` when the available cohomology is inconclusive.
+
+The check uses only the ambient variety and defining bundle.
+It makes no assumption that an unknown map has maximal rank for a general
+section. The target includes deformations that do not preserve a chosen
+polarization. For example, the test returns `false` for quartic K3 surfaces,
+which have infinitesimal deformations outside their polarized family.
+
+```@docs
+is_locally_complete
+```
+
 ## Classification predicates
 
-[`is_strict_calabi_yau`](@ref) returns `missing` if the Koszul computation
-leaves the required cohomology dimensions undecided. For example, take the
-product of an elliptic curve cut out by two quadrics and a quartic K3 surface.
-Künneth gives ``\mathrm{h}^1(\mathcal{O}_Z) = \mathrm{h}^2(\mathcal{O}_Z) = 1``,
-so the product is not strict Calabi–Yau. The Koszul computation on the product
-only gives ``(1,x,x,1)`` and cannot exclude ``x=0``.
+The product ``Z = C \times S`` of an elliptic curve and a K3 surface has trivial canonical
+bundle. Künneth gives ``\mathrm{h}^1(\mathcal{O}_Z) = \mathrm{h}^2(\mathcal{O}_Z) = 1``,
+so [`is_strict_calabi_yau`](@ref) returns `false`.
 
 ```jldoctest
 julia> using PartialFlagVarieties
@@ -186,7 +248,7 @@ julia> C = zero_locus(2 * line_bundle(P, 2));
 julia> S = zero_locus(line_bundle(P, 4));
 
 julia> is_strict_calabi_yau(product(C, S))
-missing
+false
 ```
 
 ```@docs
