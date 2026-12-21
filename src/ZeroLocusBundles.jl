@@ -705,8 +705,10 @@ For a smooth regular zero locus in an ambient variety of Picard rank one,
 quadrics by the [Kobayashi–Ochiai theorem](https://doi.org/10.1215/kjm/1250523432).
 
 Otherwise the test uses [`cohomology`](@ref) of the tangent bundle.
-A positive lower bound for h¹(T) or h¹(T) − h⁰(T)
-also certifies `false` when the exact dimension is symbolic.
+For smooth complete intersections in projective space,
+[`twisted_hodge_numbers`](@ref) determines this cohomology exactly in
+characteristic zero. When the result is symbolic, a positive lower bound
+for h¹(T) or h¹(T) − h⁰(T) also certifies `false`.
 
 # Examples
 ```jldoctest

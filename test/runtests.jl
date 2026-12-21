@@ -3387,10 +3387,13 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test is_rigid(zero_locus(4 * line_bundle(P, 1))) === true
     @test is_rigid(zero_locus(line_bundle(P, 1))) === true
     @test is_rigid(zero_locus(line_bundle(P, 2))) === true
-    @test is_rigid(zero_locus(line_bundle(P, 3))) === false  # h¹(T) = 10 + h⁰(T)
+    @test is_rigid(zero_locus(line_bundle(P, 3))) === false  # h¹(T) = 10
     @test is_rigid(zero_locus(line_bundle(P, 5))) === false  # h¹(T) = 101
 
-    # A genus-four curve in an ambient variety of Picard rank two.
+    P = projective_space(5)
+    @test is_rigid(zero_locus(2 * line_bundle(P, 2))) === false  # h¹(T) = 3
+
+    # For this genus-four curve the solver only gives h¹(T) − h⁰(T) = 9.
     X = product(projective_space(1), projective_space(1))
     @test is_rigid(zero_locus(line_bundle(X, [3, 3]))) === false
 
