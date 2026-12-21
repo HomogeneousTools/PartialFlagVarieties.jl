@@ -83,18 +83,29 @@ is_zero_expr(e::AffineExpr) = e.constant == 0 && isempty(e.coeffs)
 
 Base.iszero(H::Cohomology{AffineExpr}) = all(is_zero_expr, H.entries)
 
-function is_acyclic(H::Cohomology{AffineExpr})
-  iszero(H) && return true
+is_acyclic(H::Cohomology{AffineExpr}) = _matches_cohomology(H.entries, 0)
 
-  # Every free parameter is nonnegative, so a positive constant term
-  # gives a positive lower bound when all coefficients are nonnegative.
-  for h in H
-    h.constant > 0 && all(>=(0), values(h.coeffs)) && return false
+# Test for the dimension vector (h0, 0, …, 0). Acyclicity requires h0 = 0,
+# whereas an exceptional object's self-Ext groups require h0 = 1.
+function _matches_cohomology(entries::AbstractVector{AffineExpr}, h0::Int)
+  determined = true
+  for (i, h) in enumerate(entries)
+    target = i == 1 ? h0 : 0
+    if is_determined(h)
+      h.constant == target || return false
+      continue
+    end
+
+    # All free parameters are nonnegative.
+    h.constant > target && all(>=(0), values(h.coeffs)) && return false
+    h.constant < target && all(<=(0), values(h.coeffs)) && return false
+    determined = false
   end
+  determined && return true
 
   # Unknown ranks can cancel in the alternating sum.
-  χ = _alternating_sum(H.entries)
-  is_determined(χ) && !iszero(χ.constant) && return false
+  χ = _alternating_sum(entries)
+  is_determined(χ) && χ != h0 && return false
   return nothing
 end
 
