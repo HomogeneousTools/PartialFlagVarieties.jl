@@ -139,8 +139,10 @@ tangent and cotangent sequences.
 
 !!! note "Generic bundle cohomology versus the Hodge engine"
     `cohomology(exterior_power(cotangent_bundle(Z), p))` evaluates that one
-    bundle from its presentation. `hodge_numbers(Z)` uses the same conormal
-    complexes in a specialized batch computation: it caches terms shared by
+    bundle from its presentation. For a smooth complete intersection in
+    projective space, [Flenner's formulas](../math.md#Complete-intersections-in-projective-space)
+    give exact Hodge numbers and tangent bundle cohomology.
+    In the general case, `hodge_numbers(Z)` caches terms shared by
     different values of `p`, replaces the top exterior power by adjunction,
     and combines rows using Serre duality, Lefschetz constraints, exact Euler
     characteristics, and Kodaira–Akizuki–Nakano vanishing. It can therefore
@@ -182,12 +184,67 @@ hilbert_polynomial(::ZeroLocus, ::CompletelyReducibleBundle)
 fano_index(::ZeroLocus)
 ```
 
+## Restriction of sections
+
+[`is_restriction_surjective`](@ref) checks whether all sections of an ambient
+bundle restricted to `Z` extend to the ambient variety.
+It returns `true` or `false` when the computation decides surjectivity and
+`missing` otherwise.
+For ``\mathcal{F} = \mathcal{O}_X(m)``, this tests whether degree-``m`` ambient
+sections give a complete linear system on `Z`.
+The kernel consists of the sections of ``\mathcal{F} \otimes \mathcal{I}_Z``,
+so its dimension determines the rank of restriction.
+The cokernel is the kernel of the map
+``\mathrm{H}^1(X, \mathcal{F} \otimes \mathcal{I}_Z) \to \mathrm{H}^1(X, \mathcal{F})``.
+If the source of this map has larger dimension than its target, restriction
+cannot be surjective.
+
+```@docs
+is_restriction_surjective
+```
+
+## Local completeness
+
+[`is_locally_complete`](@ref) checks whether varying the defining section
+induces every abstract infinitesimal deformation of a smooth regular zero
+locus ``Z``. Equivalently, it tests surjectivity of the Kodaira–Spencer map
+to ``\mathrm{H}^1(Z, \mathrm{T}_Z)``.
+Surjectivity implies local completeness for the smooth family of regular sections.
+
+The test combines ``\mathrm{H}^1(Z, \mathrm{T}_X|_Z) = 0`` with
+[`is_restriction_surjective(Z, defining_bundle(Z))`](@ref is_restriction_surjective).
+The vanishing makes the connecting map of the normal sequence surjective.
+If restriction is also surjective, the composition is surjective and the
+test returns `true`.
+If [`is_rigid`](@ref) proves that the target vanishes, the test returns
+`true` even when some normal sections do not extend.
+
+The test returns `false` when
+``\mathrm{h}^1(Z, \mathrm{T}_X|_Z) > \mathrm{h}^1(Z, \mathcal{E}|_Z)``.
+The normal sequence then forces a nonzero cokernel of the Kodaira–Spencer map.
+For example, the fourfold cut out by `symmetric_power(spinor_bundle(OGr(2, 7)), 2)`
+has these dimensions equal to 1 and 0, so its section model misses an
+infinitesimal deformation.
+The test returns `missing` when the available cohomology is inconclusive.
+
+The check uses only the ambient variety and defining bundle.
+It makes no assumption that an unknown map has maximal rank for a general
+section. The target includes deformations that do not preserve a chosen
+polarization. For example, the test returns `false` for quartic K3 surfaces,
+which have infinitesimal deformations outside their polarized family.
+
+```@docs
+is_locally_complete
+```
+
 ## Classification predicates
 
 ```@docs
+is_complete_intersection
 is_calabi_yau
 is_strict_calabi_yau
 is_strongly_fano
+is_rigid
 ```
 
 ## Internals
