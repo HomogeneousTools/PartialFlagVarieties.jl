@@ -768,8 +768,8 @@ end
 """
     is_locally_complete(Z::ZeroLocus) -> Union{Bool,Missing}
 
-Check cohomological certificates for local completeness of the family of
-sections of the defining bundle at a smooth regular zero locus `Z`.
+Check whether varying the defining section induces every abstract
+infinitesimal deformation of the smooth regular zero locus `Z`.
 
 Returns `true` when ``\\mathrm{H}^1(Z, \\mathrm{T}_X|_Z) = 0`` and
 [`is_restriction_surjective`](@ref) certifies that sections of the defining
@@ -780,9 +780,9 @@ Returns `false` when both dimensions are determined and
 ``\\mathrm{h}^1(Z, \\mathrm{T}_X|_Z) > \\mathrm{h}^1(Z, \\mathcal{E}|_Z)``.
 The normal sequence then forces a nonzero cokernel of the Kodaira–Spencer map,
 so some abstract infinitesimal deformations cannot come from varying sections.
-Returns `missing` if neither test decides completeness.
-For `codimension(Z) == 0`, returns `true` immediately because
-``Z = X = G/P`` is infinitesimally rigid.
+If these tests are inconclusive, returns `true` when [`is_rigid`](@ref)
+proves that `Z` has no infinitesimal deformations, and `missing` otherwise.
+Zero-dimensional smooth loci and the ambient flag variety itself are rigid.
 
 The restriction and normal sequences give the Kodaira–Spencer map
 
@@ -794,7 +794,7 @@ The restriction and normal sequences give the Kodaira–Spencer map
 \\end{equation}
 ```
 
-The two vanishings force both arrows to be surjective, so the
+When both arrows are surjective, the
 [Kodaira–Spencer completeness theorem](https://doi.org/10.1007/s13373-015-0070-1)
 (Corollary 157) applies to the smooth base of regular sections.
 For the negative certificate, the cokernel of the second arrow is the kernel of
@@ -805,10 +805,9 @@ The ideal-sheaf twist is computed from the Koszul resolution with its
 ``\\mathcal{E}`` term omitted, in the full ambient cohomological range.
 The actual filtered tangent bundle is used on a general partial flag variety.
 
-No chosen section, generic maximal-rank assumption, or unobstructedness
-assumption is required for either certificate.
-They apply to every smooth regular section for which the required cohomology
-is forced by the recorded data.
+The tests require no chosen section, generic maximal-rank assumption, or
+unobstructedness assumption. They apply to every smooth regular section
+for which the required cohomology is forced by the recorded data.
 Smoothness and regularity of the zero locus are assumed, as for
 [`tangent_bundle(::ZeroLocus)`](@ref).
 
@@ -833,24 +832,22 @@ false
 ```
 """
 function is_locally_complete(Z::ZeroLocus)
-  # With no defining equations, Z = X = G/P is infinitesimally rigid.
-  codimension(Z) == 0 && return true
+  # Both a finite smooth scheme and the ambient flag variety are rigid.
+  (dimension(Z) == 0 || codimension(Z) == 0) && return true
+
   X = ambient_variety(Z)
-  if dimension(Z) > 0
-    ambient_tangent = restrict(Z, filtered_tangent_bundle(X))
-    ambient_h1 = cohomology(ambient_tangent)[1]
-    if ambient_h1 != 0
-      normal_h1 = cohomology(normal_bundle(Z))[1]
-      if is_determined(ambient_h1) && is_determined(normal_h1) &&
-        ambient_h1.constant > normal_h1.constant
-        return false
-      end
-      return missing
-    end
+  ambient_h1 = cohomology(restrict(Z, filtered_tangent_bundle(X)))[1]
+  if ambient_h1 == 0
+    is_restriction_surjective(Z, defining_bundle(Z)) === true && return true
+  elseif is_determined(ambient_h1)
+    normal_h1 = cohomology(normal_bundle(Z))[1]
+    is_determined(normal_h1) && ambient_h1.constant > normal_h1.constant && return false
   end
 
-  # Surjectivity suffices. Failure to extend a section does not rule out completeness.
-  return is_restriction_surjective(Z, defining_bundle(Z)) === true ? true : missing
+  # Even if some sections do not extend, the Kodaira–Spencer map is
+  # surjective whenever its target H¹(Z, T_Z) vanishes.
+  is_rigid(Z) === true && return true
+  return missing
 end
 
 """

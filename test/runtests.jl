@@ -3638,23 +3638,24 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       dual(universal_subbundle(X))
     @test is_locally_complete(zero_locus(E)) === missing
 
-    # The restriction check matters independently of tangent vanishing.
-    # Z consists of two disjoint lines; equations from P² cannot move the
-    # two lines independently, although the abstract variety is rigid.
+    # Equations from P² cannot move the two disjoint lines independently,
+    # but their union is abstractly rigid.
     X = product(projective_space(1), projective_space(2))
     E = direct_sum(line_bundle(X, [2, 0]), line_bundle(X, [0, 1]))
-    @test is_locally_complete(zero_locus(E)) === missing
+    Z = zero_locus(E)
+    @test is_restriction_surjective(Z, E) === false
+    @test is_rigid(Z) === true
+    @test is_locally_complete(Z) === true
 
-    # No H¹ exists on a zero-dimensional zero locus, and a rank-zero
-    # defining bundle has zero ideal sheaf.
+    # A finite set of points is rigid even when restriction fails.
     @test is_locally_complete(zero_locus(line_bundle(projective_space(1), 2))) === true
     X = product(projective_space(1), projective_space(1))
     E = direct_sum(line_bundle(X, [2, 0]), line_bundle(X, [0, 2]))
-    @test is_locally_complete(zero_locus(E)) === missing
-    @test is_locally_complete(zero_locus(zero_bundle(projective_space(2)))) === true
+    @test is_locally_complete(zero_locus(E)) === true
 
     # G/P is rigid even when the filtered cohomology solver cannot determine
     # H¹(T_X). The rank-zero case must bypass that solver.
+    @test is_locally_complete(zero_locus(zero_bundle(projective_space(2)))) === true
     for X in (full_flag_variety(TypeB{2}), full_flag_variety(TypeG2))
       @test is_locally_complete(zero_locus(zero_bundle(X))) === true
     end

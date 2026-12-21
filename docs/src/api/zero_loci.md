@@ -189,29 +189,32 @@ is_restriction_surjective
 ## Local completeness
 
 [`is_locally_complete`](@ref) checks whether varying the defining section
-captures every small abstract deformation of a smooth regular zero locus.
-It combines ``\mathrm{H}^1(Z, \mathrm{T}_X|_Z) = 0`` with
+induces every abstract infinitesimal deformation of a smooth regular zero
+locus ``Z``. Equivalently, it tests surjectivity of the Kodaira–Spencer map
+to ``\mathrm{H}^1(Z, \mathrm{T}_Z)``.
+Surjectivity implies local completeness for the smooth family of regular sections.
+
+The test combines ``\mathrm{H}^1(Z, \mathrm{T}_X|_Z) = 0`` with
 [`is_restriction_surjective(Z, defining_bundle(Z))`](@ref is_restriction_surjective).
-The vanishing forces surjectivity of the connecting map of the normal sequence;
-the general restriction check certifies the other arrow of the Kodaira–Spencer map.
-It returns `true` when the criterion proves completeness.
-It returns `false` when the computed dimensions satisfy
-``\mathrm{h}^1(Z, \mathrm{T}_X|_Z) > \mathrm{h}^1(Z, \mathcal{E}|_Z)``:
-the normal sequence then forces a nonzero cokernel of the Kodaira–Spencer map.
+The vanishing makes the connecting map of the normal sequence surjective.
+If restriction is also surjective, the composition is surjective and the
+test returns `true`.
+If [`is_rigid`](@ref) proves that the target vanishes, the test returns
+`true` even when some normal sections do not extend.
+
+The test returns `false` when
+``\mathrm{h}^1(Z, \mathrm{T}_X|_Z) > \mathrm{h}^1(Z, \mathcal{E}|_Z)``.
+The normal sequence then forces a nonzero cokernel of the Kodaira–Spencer map.
 For example, the fourfold cut out by `symmetric_power(spinor_bundle(OGr(2, 7)), 2)`
-has these dimensions equal to 1 and 0, so its section model is not locally complete.
-It returns `missing` when neither test decides the question.
-For a rank-zero defining bundle, ``Z = X = G/P`` and it returns `true`
-immediately by the infinitesimal rigidity of rational homogeneous varieties.
+has these dimensions equal to 1 and 0, so its section model misses an
+infinitesimal deformation.
+The test returns `missing` when the available cohomology is inconclusive.
 
 The check uses only the ambient variety and defining bundle.
 It makes no assumption that an unknown map has maximal rank for a general
-section. Nonzero ambient tangent cohomology alone does not prove incompleteness;
-the negative certificate needs the strict dimension inequality above.
-Undetermined dimensions leave the negative check inconclusive.
-The target is the full abstract deformation space, with no polarization fixed;
-for example, it returns `false` for quartic K3 surfaces, which have abstract
-deformations outside their polarized family.
+section. The target includes deformations that do not preserve a chosen
+polarization. For example, the test returns `false` for quartic K3 surfaces,
+which have infinitesimal deformations outside their polarized family.
 
 ```@docs
 is_locally_complete
