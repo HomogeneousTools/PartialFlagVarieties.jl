@@ -55,26 +55,68 @@ Every pair or sequence must live on the same recorded zero locus.
 The sequence methods also accept views and other abstract vectors of
 `ZeroLocusBundle`s.
 
-!!! note "Symbolic cohomology"
-    These predicates return `true` only when the required Ext dimensions are
-    certified. Undetermined cohomology emits a warning, and a `false` result
-    in that case does not disprove mathematical exceptionality.
-    For example, the current constraints leave one parameter in the self-Ext
-    groups of the tangent bundle of a hyperplane ``\mathbb{P}^2 \subset \mathbb{P}^3``,
-    although that bundle is exceptional. The predicate retains this ambiguity.
-    Inspect `cohomology(dual(F) ⊗ F)` to see the unresolved dimensions.
+The tangent bundle of a hyperplane ``\mathbb{P}^2 \subset \mathbb{P}^3``
+is exceptional. Its ambient presentation gives self-Ext dimensions
+``(1+x,x,0)`` and leaves ``x`` undetermined.
 
-Fullness still requires a separate mathematical argument; none of these
-predicates proves generation of the derived category.
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> Z = zero_locus(line_bundle(projective_space(3), 1));
+
+julia> is_exceptional(tangent_bundle(Z))
+missing
+```
+
+Fullness still requires a separate mathematical argument.
 
 ## Restrictions of ambient bundles
 
 Given bundles ``\mathcal{E}_i`` on the ambient variety ``X = \mathrm{G}/\mathrm{P}`` and a zero locus ``Z \subset X``,
 the following methods check exceptionality of the **restrictions** ``\mathcal{E}_i|_Z``, computing
-``\operatorname{Ext}^\bullet(\mathcal{E}_i|_Z, \mathcal{E}_j|_Z) = \mathrm{H}^\bullet(Z,\, \mathcal{E}_i^\vee \otimes \mathcal{E}_j|_Z)`` via the
-Koszul resolution.
-These existing methods restrict the arguments and delegate to the same checks
-used for `ZeroLocusBundle`s.
+``\operatorname{Ext}^\bullet(\mathcal{E}_i|_Z, \mathcal{E}_j|_Z) = \mathrm{H}^\bullet(Z,\, (\mathcal{E}_i^\vee \otimes \mathcal{E}_j)|_Z)``
+via the Koszul resolution. These methods restrict the bundles to `Z` and
+use the same checks as the direct methods above.
+
+The ambient tests return `Bool`. On a zero locus, the tests return `true`
+if all required conditions hold, `false` if any condition provably fails,
+and `missing` if the computation is inconclusive. An undecided pair does
+not prevent a later pair from ruling out the sequence.
+
+For example, let ``Z \subset \mathbb{P}^1 \times \mathbb{P}^1`` be a smooth curve
+of bidegree ``(1,3)``. By adjunction its genus is ``(1-1)(3-1)=0``.
+Projection onto the second factor identifies ``Z`` with ``\mathbb{P}^1``,
+and projection onto the first has degree three. Hence
+``\mathcal{O}(-1,2)|_Z \cong \mathcal{O}_{\mathbb{P}^1}(-3+2) = \mathcal{O}_{\mathbb{P}^1}(-1)``.
+
+The restricted pair is therefore the strong exceptional pair
+``(\mathcal{O}_{\mathbb{P}^1}(-1), \mathcal{O}_{\mathbb{P}^1})``.
+The reverse Ext groups vanish and the forward Ext groups have dimensions
+``(2,0)``. The Koszul computation gives ``(2+x,x)`` in the forward direction
+and cannot deduce that ``x=0``, so the strong exceptionality test returns `missing`.
+
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> P = projective_space(1);
+
+julia> X = product(P, P);
+
+julia> Z = zero_locus(line_bundle(X, [1, 3]));
+
+julia> E = line_bundle(X, [-1, 2]);
+
+julia> F = structure_sheaf(X);
+
+julia> is_exceptional_sequence([E, F], Z)
+true
+
+julia> is_strong_exceptional_sequence([E, F], Z)
+missing
+
+julia> is_strong_exceptional_sequence([line_bundle(P, -1), structure_sheaf(P)])
+true
+```
 
 ```@docs
 is_exceptional(::CompletelyReducibleBundle, ::ZeroLocus)
