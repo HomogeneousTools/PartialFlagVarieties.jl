@@ -2961,7 +2961,8 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test is_exceptional_sequence([E, F, F], Z) === false
     @test is_strong_exceptional_sequence([E, F, F], Z) === false
 
-    # The reverse Ext groups vanish, but the forward dimensions are (2 + x, x).
+    # On the (1, 3) curve Z ≅ ℙ¹ this is the strong pair (O(-1), O).
+    # Koszul gives (2 + x, x) for the forward Ext groups and leaves x = 0 undecided.
     Z = zero_locus(line_bundle(X, [1, 3]))
     E = line_bundle(X, [-1, 2])
     @test is_exceptional_pair(E, F, Z) === true

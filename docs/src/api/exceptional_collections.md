@@ -31,14 +31,24 @@ if all required conditions hold, `false` if any condition provably fails,
 and `nothing` if the computation is inconclusive. An undecided pair does
 not prevent a later pair from ruling out the sequence.
 
-For example, on a smooth curve of bidegree ``(1,3)`` in
-``\mathbb{P}^1 \times \mathbb{P}^1``, the reverse Ext groups vanish.
-The computed forward dimensions ``(2+x,x)`` leave strong exceptionality open.
+For example, let ``Z \subset \mathbb{P}^1 \times \mathbb{P}^1`` be a smooth curve
+of bidegree ``(1,3)``. By adjunction its genus is ``(1-1)(3-1)=0``.
+Projection onto the second factor identifies ``Z`` with ``\mathbb{P}^1``,
+and projection onto the first has degree three. Hence
+``\mathcal{O}(-1,2)|_Z \cong \mathcal{O}_{\mathbb{P}^1}(-3+2) = \mathcal{O}_{\mathbb{P}^1}(-1)``.
+
+The restricted pair is therefore the strong exceptional pair
+``(\mathcal{O}_{\mathbb{P}^1}(-1), \mathcal{O}_{\mathbb{P}^1})``.
+The reverse Ext groups vanish and the forward Ext groups have dimensions
+``(2,0)``. The Koszul computation gives ``(2+x,x)`` in the forward direction
+and cannot deduce that ``x=0``, so the strong exceptionality test returns `nothing`.
 
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = product(projective_space(1), projective_space(1));
+julia> P = projective_space(1);
+
+julia> X = product(P, P);
 
 julia> Z = zero_locus(line_bundle(X, [1, 3]));
 
@@ -50,6 +60,9 @@ julia> is_exceptional_sequence([E, F], Z)
 true
 
 julia> isnothing(is_strong_exceptional_sequence([E, F], Z))
+true
+
+julia> is_strong_exceptional_sequence([line_bundle(P, -1), structure_sheaf(P)])
 true
 ```
 
