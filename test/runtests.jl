@@ -2235,7 +2235,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
     H_zero = cohomology(zero_bundle(Z))
     @test is_determined(H_zero)
-    @test all(is_zero_expr, H_zero.entries)
+    @test iszero(H_zero)
 
     H_TZ = cohomology(TZ)
     @test H_TZ.entries == AffineExpr.([0, 101, 1, 0])

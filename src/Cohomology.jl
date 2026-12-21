@@ -408,6 +408,7 @@ end
     iszero(H::Cohomology) -> Bool
 
 Return `true` when all cohomology groups vanish.
+For symbolic dimensions, every entry must be identically zero.
 """
 Base.iszero(H::Cohomology{BigInt}) = all(iszero, H.entries)
 
