@@ -44,6 +44,11 @@ chi(H)
 `cohomology(E)` returns dimensions by default; pass `characters=true` when you
 want the full ambient representation in each cohomology group.
 
+Use [`is_acyclic(E)`](@ref) or `is_acyclic(H)` to check whether every group
+vanishes, including degree zero. The result is `nothing` when the computation
+cannot decide. To select only bundles known to be acyclic, use
+`filter(E -> is_acyclic(E) === true, bundles)`.
+
 ## Build standard bundles
 
 The public bundle interface is meant to cover most use cases:

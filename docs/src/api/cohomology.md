@@ -42,9 +42,17 @@ zero-locus bundle, character-valued cohomology is moreover not geometrically
 defined in general because the section cutting out the locus need not be
 invariant under the ambient group.
 
+For symbolic cohomology, `iszero(H)` tests whether every entry is identically
+zero. [`is_acyclic(H)`](@ref) distinguishes nonvanishing from uncertainty.
+For instance, if the only possible nonzero dimensions are
+``(1 - x, 1 - x)`` with an unknown connecting rank ``x``, both groups could
+vanish and the result is `nothing`. For ``(2 - x, 1 - x)`` in degrees zero
+and one, the Euler characteristic is one, so the result is `false`.
+
 ```@docs
 cohomology
 dimensions
+is_acyclic
 ```
 
 ## Derived invariants

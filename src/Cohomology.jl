@@ -11,7 +11,7 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 
 export Cohomology
-export cohomology, dimensions
+export cohomology, dimensions, is_acyclic
 export euler_characteristic, chi
 export hilbert_polynomial
 export borel_weil_bott
@@ -401,7 +401,7 @@ end
 @deprecate dimensions(E::CompletelyReducibleBundle) cohomology(E)
 
 # ═══════════════════════════════════════════════════════════════════════════════
-#  iszero
+#  Vanishing
 # ═══════════════════════════════════════════════════════════════════════════════
 
 """
@@ -413,6 +413,41 @@ For symbolic dimensions, every entry must be identically zero.
 Base.iszero(H::Cohomology{BigInt}) = all(iszero, H.entries)
 
 Base.iszero(H::Cohomology{<:WeylCharacter}) = all(χ -> isempty(χ.terms), H.entries)
+
+"""
+    is_acyclic(E::Bundle; kwargs...) -> Union{Bool,Nothing}
+    is_acyclic(H::Cohomology) -> Union{Bool,Nothing}
+
+Check whether all cohomology groups of `E` vanish, including degree zero.
+Return `true` if they all vanish, `false` if at least one is provably nonzero,
+and `nothing` if the computation is inconclusive. A positive lower bound for
+one dimension or a nonzero Euler characteristic suffices to rule out
+acyclicity even when some dimensions remain symbolic.
+
+Keyword arguments are forwarded to [`cohomology`](@ref). Pass an existing
+cohomology object `H` to reuse a previous computation.
+
+# Examples
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> X = projective_space(1);
+
+julia> is_acyclic(line_bundle(X, -1))
+true
+
+julia> is_acyclic(structure_sheaf(X))
+false
+
+julia> F = FilteredBundle(X, [line_bundle(X, -2), structure_sheaf(X)]);
+
+julia> isnothing(is_acyclic(F))
+true
+```
+"""
+is_acyclic(E::Bundle; kwargs...) = is_acyclic(cohomology(E; kwargs...))
+
+is_acyclic(H::Cohomology) = iszero(H)
 
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Euler characteristic

@@ -83,6 +83,21 @@ is_zero_expr(e::AffineExpr) = e.constant == 0 && isempty(e.coeffs)
 
 Base.iszero(H::Cohomology{AffineExpr}) = all(is_zero_expr, H.entries)
 
+function is_acyclic(H::Cohomology{AffineExpr})
+  iszero(H) && return true
+
+  # Every free parameter is nonnegative, so a positive constant term
+  # gives a positive lower bound when all coefficients are nonnegative.
+  for h in H
+    h.constant > 0 && all(>=(0), values(h.coeffs)) && return false
+  end
+
+  # Unknown ranks can cancel in the alternating sum.
+  χ = _alternating_sum(H.entries)
+  is_determined(χ) && !iszero(χ.constant) && return false
+  return nothing
+end
+
 _determined_bigints(entries::Vector{AffineExpr}) = BigInt[e.constant for e in entries]
 
 _as_affine(v::Vector{AffineExpr}) = copy(v)

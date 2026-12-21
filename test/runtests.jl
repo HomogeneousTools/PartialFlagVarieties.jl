@@ -882,6 +882,39 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test H3[0] == 35
   end
 
+  @testset "Cohomology: is_acyclic" begin
+    X = projective_space(1)
+    L = line_bundle(X, -1)
+    @test is_acyclic(L)
+    @test is_acyclic(L; characters=true)
+    @test !is_acyclic(structure_sheaf(X))
+    @test !is_acyclic(line_bundle(X, -2))
+
+    # Both dimensions are 1 - x, where x is the unknown connecting rank.
+    A, B = line_bundle(X, -2), structure_sheaf(X)
+    F = FilteredBundle(X, [A, B])
+    H = cohomology(F)
+    @test !is_determined(H)
+    @test !iszero(H)
+    @test isnothing(is_acyclic(H))
+    @test isnothing(is_acyclic(F))
+
+    # The ranks cancel in χ even though neither dimension is known.
+    for G in (FilteredBundle(X, [A, 2 * B]), FilteredBundle(X, [2 * A, B]))
+      @test all(!is_determined, cohomology(G))
+      @test is_acyclic(G) === false
+    end
+
+    # A positive lower bound can rule out acyclicity even when χ = 0.
+    x = symbolic_variable(0)
+    @test is_acyclic(Cohomology([1 + x, 1 + x], 1)) === false
+    @test isnothing(is_acyclic(Cohomology([x, x], 1)))
+
+    Z = zero_locus(line_bundle(projective_space(2), 1))
+    @test is_acyclic(line_bundle(Z, -1))
+    @test !is_acyclic(structure_sheaf(Z))
+  end
+
   @testset "Cohomology: Euler characteristic" begin
     X = projective_space(4)
 
@@ -3734,7 +3767,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       @test length(nonzero) <= 1
 
       if isempty(nonzero)
-        @test all(iszero(H[i]) for i in 0:lastindex(H))
+        @test is_acyclic(H)
       else
         d = only(nonzero)
         HR = cohomology(Rq[d])
