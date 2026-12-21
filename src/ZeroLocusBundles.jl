@@ -680,7 +680,7 @@ function cohomology(F::ZeroLocusBundle)
   _propagate_intervals!(system)
 
   # For a strict Calabi--Yau, H^0(T_Z) = H^0(Omega_Z^{d-1}) = 0.
-  if is_tangent && d >= 2 && !is_zero_expr(system[1]) && is_strict_calabi_yau(Z)
+  if is_tangent && d >= 2 && !is_zero_expr(system[1]) && is_strict_calabi_yau(Z) === true
     _apply_equation!(system, system[1])
     _propagate_intervals!(system)
   end

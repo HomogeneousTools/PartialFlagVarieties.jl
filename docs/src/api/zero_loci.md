@@ -169,6 +169,26 @@ fano_index(::ZeroLocus)
 
 ## Classification predicates
 
+[`is_strict_calabi_yau`](@ref) returns `missing` if the Koszul computation
+leaves the required cohomology dimensions undecided. For example, take the
+product of an elliptic curve cut out by two quadrics and a quartic K3 surface.
+Künneth gives ``\mathrm{h}^1(\mathcal{O}_Z) = \mathrm{h}^2(\mathcal{O}_Z) = 1``,
+so the product is not strict Calabi–Yau. The Koszul computation on the product
+only gives ``(1,x,x,1)`` and cannot exclude ``x=0``.
+
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> P = projective_space(3);
+
+julia> C = zero_locus(2 * line_bundle(P, 2));
+
+julia> S = zero_locus(line_bundle(P, 4));
+
+julia> is_strict_calabi_yau(product(C, S))
+missing
+```
+
 ```@docs
 is_complete_intersection
 is_calabi_yau

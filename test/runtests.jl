@@ -2536,6 +2536,17 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     E = 2 * line_bundle(X5, 3)
     @test is_calabi_yau(zero_locus(E)) == true
     @test is_strict_calabi_yau(zero_locus(E)) == true
+
+    # An elliptic curve times a K3 surface has h¹(O) = h²(O) = 1 by Künneth.
+    # The Koszul resolution on ℙ³ × ℙ³ only gives (1, x, x, 1).
+    P = projective_space(3)
+    C = zero_locus(2 * line_bundle(P, 2))
+    S = zero_locus(line_bundle(P, 4))
+    Z = product(C, S)
+    @test is_calabi_yau(Z)
+    @test !is_determined(cohomology(structure_sheaf(Z)))
+    @test is_strict_calabi_yau(Z) === missing
+    @test cohomology(tangent_bundle(Z))[0] == 1
   end
 
   @testset "ZeroLocus: is_strongly_fano" begin
