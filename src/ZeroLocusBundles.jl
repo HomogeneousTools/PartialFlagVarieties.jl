@@ -715,6 +715,11 @@ julia> S = spinor_bundle(OGr(3, 10), :plus);
 julia> isnothing(is_rigid(zero_locus(S + S)))
 true
 ```
+
+Frassineti and Manivel list the last example in Table 2 of
+[*Spinorial Fano manifolds*](https://arxiv.org/abs/2605.28712) and prove
+its local rigidity in Theorem A. Here the computation leaves the rank of
+the map on global sections in the normal sequence undetermined.
 """
 function is_rigid(::PartialFlagVariety)
   return true

@@ -3329,6 +3329,10 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test is_rigid(zero_locus(line_bundle(G, 5))) === false  # h¹(T) = 101
     @test is_rigid(zero_locus(line_bundle(G, 3))) === false  # h¹(T) = 10 + h⁰(T)
 
+    # Frassineti–Manivel, "Spinorial Fano manifolds", arXiv:2605.28712,
+    # Propositions 18 and 19 (up to exchanging the half-spinors).
+    # Theorem A proves local rigidity in both cases. Here the cohomology
+    # computation is inconclusive.
     Y = OGr(3, 10)
     Sp, Sm = spinor_bundle(Y, :plus), spinor_bundle(Y, :minus)
     @test is_rigid(zero_locus(Sp + Sp)) === nothing
