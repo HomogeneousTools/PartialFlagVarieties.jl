@@ -10,6 +10,7 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 
 export ZeroLocusBundle, restrict
+export is_restriction_surjective, is_locally_complete
 
 """Terms of a bounded ambient presentation which is exact away from degree zero."""
 struct _AmbientBundlePresentation
@@ -688,6 +689,174 @@ function cohomology(F::ZeroLocusBundle)
   entries = system[1:entry_count]
   _renumber_variables!(entries)
   Cohomology{AffineExpr}(entries, d)
+end
+
+"""
+    is_restriction_surjective(Z::ZeroLocus, F::CompletelyReducibleBundle) -> Union{Bool,Missing}
+
+Check whether every global section of ``\\mathcal{F}|_Z`` extends to the ambient
+variety ``X``, where `F` is a bundle on ``X``.
+Returns `true` or `false` when the available cohomology determines
+surjectivity, and `missing` when it is inconclusive.
+
+Vanishing of ``\\mathrm{H}^1(X, \\mathcal{F} \\otimes \\mathcal{I}_Z)`` certifies
+surjectivity immediately.
+Restriction cannot be surjective if
+``\\mathrm{h}^1(X, \\mathcal{F} \\otimes \\mathcal{I}_Z) > \\mathrm{h}^1(X, \\mathcal{F})``.
+Nonvanishing of the ideal-sheaf group alone does not imply failure.
+
+The kernel of restriction is
+``\\mathrm{H}^0(X, \\mathcal{F} \\otimes \\mathcal{I}_Z)``.
+When the source, kernel, and target dimensions are determined, rank–nullity
+decides surjectivity without assuming ``\\mathrm{H}^1(X, \\mathcal{F}) = 0``.
+
+This uses the same section-free data as [`restrict`](@ref).
+It makes no generic maximal-rank assumption.
+For a line bundle ``\\mathcal{F}``, it checks that the ambient sections cut out
+the complete linear system on `Z`.
+[`is_locally_complete`](@ref) applies this check to the defining bundle.
+
+# Examples
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> X = projective_space(1); Z = zero_locus(line_bundle(X, 2));
+
+julia> is_restriction_surjective(Z, line_bundle(X, 1))  # linear interpolation at two points
+true
+
+julia> is_restriction_surjective(Z, structure_sheaf(X))  # constants do not interpolate
+false
+
+julia> X = product(projective_space(1), projective_space(1));
+
+julia> Z = zero_locus(line_bundle(X, [1, 0]));
+
+julia> is_restriction_surjective(Z, line_bundle(X, [1, -2]))
+missing
+```
+
+In the last example, the divisor of bidegree ``(1,0)`` is a fibre
+``Z = \\{p\\} \\times \\mathbb{P}^1`` of the first projection.
+The bundle ``\\mathcal{O}_X(1,-2)`` restricts to
+``\\mathcal{O}_{\\mathbb{P}^1}(-2)``.
+Both spaces of global sections vanish, so restriction is surjective.
+The Koszul calculation leaves the dimensions on ``Z`` in the form
+``(\\mathrm{h}^0, \\mathrm{h}^1) = (x-1,x)``.
+It cannot determine that ``x = 1``, hence the result `missing`.
+"""
+function is_restriction_surjective(Z::ZeroLocus, F::CompletelyReducibleBundle)
+  variety(F) == ambient_variety(Z) || throw(
+    ArgumentError("is_restriction_surjective requires a bundle on the ambient variety.")
+  )
+  codimension(Z) == 0 && return true
+
+  # The cokernel of restriction is the kernel of H¹(X, F ⊗ I_Z) → H¹(X, F).
+  ideal_cohomology = _ideal_sheaf_cohomology(Z, F)
+  ideal_cohomology[1] == 0 && return true
+
+  # A nonzero kernel is forced if even the lower bound for h¹(F ⊗ I_Z)
+  # exceeds h¹(F). All free cohomology parameters are nonnegative.
+  H = cohomology(F)
+  ideal_cohomology[1].constant > H[1] &&
+    all(>=(0), values(ideal_cohomology[1].coeffs)) && return false
+
+  target_dimension = cohomology(restrict(Z, F))[0]
+  target_dimension == 0 && return true
+
+  # A larger target rules out surjectivity even if the kernel dimension is unknown.
+  is_determined(target_dimension) && target_dimension.constant > H[0] && return false
+
+  # The kernel of restriction consists of the sections vanishing on Z.
+  image_dimension = H[0] - ideal_cohomology[0]
+  # The two cohomology computations assign their symbolic parameters independently.
+  is_determined(image_dimension) && is_determined(target_dimension) || return missing
+  image_dimension == target_dimension
+end
+
+"""
+    is_locally_complete(Z::ZeroLocus) -> Union{Bool,Missing}
+
+Check whether varying the defining section induces every abstract
+infinitesimal deformation of the smooth regular zero locus `Z`.
+
+Returns `true` when ``\\mathrm{H}^1(Z, \\mathrm{T}_X|_Z) = 0`` and
+[`is_restriction_surjective`](@ref) certifies that sections of the defining
+bundle ``\\mathcal{E}`` restrict surjectively to `Z`.
+A sufficient condition for the latter is
+``\\mathrm{H}^1(X, \\mathcal{E} \\otimes \\mathcal{I}_Z) = 0``, where ``X`` is the ambient variety.
+Returns `false` when both dimensions are determined and
+``\\mathrm{h}^1(Z, \\mathrm{T}_X|_Z) > \\mathrm{h}^1(Z, \\mathcal{E}|_Z)``.
+The normal sequence then forces a nonzero cokernel of the Kodaira–Spencer map,
+so some abstract infinitesimal deformations cannot come from varying sections.
+If these tests are inconclusive, returns `true` when [`is_rigid`](@ref)
+proves that `Z` has no infinitesimal deformations, and `missing` otherwise.
+Zero-dimensional smooth loci and the ambient flag variety itself are rigid.
+
+The restriction and normal sequences give the Kodaira–Spencer map
+
+```math
+\\begin{equation}
+\\mathrm{H}^0(X, \\mathcal{E})
+\\longrightarrow \\mathrm{H}^0(Z, \\mathcal{E}|_Z)
+\\longrightarrow \\mathrm{H}^1(Z, \\mathrm{T}_Z).
+\\end{equation}
+```
+
+When both arrows are surjective, the
+[Kodaira–Spencer completeness theorem](https://doi.org/10.1007/s13373-015-0070-1)
+(Corollary 157) applies to the smooth base of regular sections.
+For the negative certificate, the cokernel of the second arrow is the kernel of
+``\\mathrm{H}^1(Z, \\mathrm{T}_X|_Z) \\to \\mathrm{H}^1(Z, \\mathcal{E}|_Z)``.
+The strict dimension inequality forces that kernel to be nonzero without
+determining the map's rank.
+The ideal-sheaf twist is computed from the Koszul resolution with its
+``\\mathcal{E}`` term omitted, in the full ambient cohomological range.
+The actual filtered tangent bundle is used on a general partial flag variety.
+
+The tests require no chosen section, generic maximal-rank assumption, or
+unobstructedness assumption. They apply to every smooth regular section
+for which the required cohomology is forced by the recorded data.
+Smoothness and regularity of the zero locus are assumed, as for
+[`tangent_bundle(::ZeroLocus)`](@ref).
+
+# Examples
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> Z = zero_locus(line_bundle(projective_space(4), 5));
+
+julia> is_locally_complete(Z)
+true
+
+julia> K3 = zero_locus(line_bundle(projective_space(3), 4));
+
+julia> is_locally_complete(K3)
+false
+
+julia> X = OGr(2, 7); Y = zero_locus(symmetric_power(spinor_bundle(X), 2));
+
+julia> is_locally_complete(Y)
+false
+```
+"""
+function is_locally_complete(Z::ZeroLocus)
+  # Both a finite smooth scheme and the ambient flag variety are rigid.
+  (dimension(Z) == 0 || codimension(Z) == 0) && return true
+
+  X = ambient_variety(Z)
+  ambient_h1 = cohomology(restrict(Z, filtered_tangent_bundle(X)))[1]
+  if ambient_h1 == 0
+    is_restriction_surjective(Z, defining_bundle(Z)) === true && return true
+  elseif is_determined(ambient_h1)
+    normal_h1 = cohomology(normal_bundle(Z))[1]
+    is_determined(normal_h1) && ambient_h1.constant > normal_h1.constant && return false
+  end
+
+  # Even if some sections do not extend, the Kodaira–Spencer map is
+  # surjective whenever its target H¹(Z, T_Z) vanishes.
+  is_rigid(Z) === true && return true
+  return missing
 end
 
 """
