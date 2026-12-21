@@ -12,6 +12,7 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 
 export ZeroLocus
+export is_complete_intersection
 export zero_locus, ambient_variety, defining_bundle, is_sublocus
 export factors, n_factors
 export codimension, normal_bundle, conormal_bundle
@@ -703,8 +704,32 @@ function _restrict_to_zero_locus_les(
 end
 
 # ═══════════════════════════════════════════════════════════════════════════════
-#  Calabi–Yau detection
+#  Classification predicates
 # ═══════════════════════════════════════════════════════════════════════════════
+
+"""
+    is_complete_intersection(Z::ZeroLocus) -> Bool
+
+Return whether the defining bundle of `Z` is a direct sum of line bundles.
+This tests the given presentation in [`ambient_variety`](@ref). A different
+presentation of the same variety may give a different answer.
+
+# Examples
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> G = Gr(2, 5);
+
+julia> is_complete_intersection(zero_locus(line_bundle(G, 1) + line_bundle(G, 2)))
+true
+
+julia> is_complete_intersection(zero_locus(dual(universal_subbundle(G))))
+false
+```
+"""
+function is_complete_intersection(Z::ZeroLocus)
+  return all(c -> degree(c) == 1, components(defining_bundle(Z)))
+end
 
 """
     is_calabi_yau(Z::ZeroLocus) -> Bool

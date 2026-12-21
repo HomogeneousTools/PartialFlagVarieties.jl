@@ -276,15 +276,23 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   # ═══════════════════════════════════════════════════════════════════════════
 
   @testset "Betti numbers" begin
-    # ℙⁿ: all Betti numbers = 1
-    @test betti_numbers(projective_space(2)) == [1, 1, 1]
-    @test betti_numbers(projective_space(4)) == [1, 1, 1, 1, 1]
+    # ℙⁿ has one class in each even degree.
+    @test parent(betti_numbers(projective_space(2))) == [1, 0, 1, 0, 1]
+    @test parent(betti_numbers(projective_space(4))) == [1, 0, 1, 0, 1, 0, 1, 0, 1]
 
-    # Gr(2,4): Betti = 1, 1, 2, 1, 1
-    @test betti_numbers(Gr(2, 4)) == [1, 1, 2, 1, 1]
+    b = betti_numbers(Gr(2, 4))
+    @test axes(b) == (0:8,)
+    @test b[0] == 1
+    @test b[1] == 0
+    @test b[2] == 1
+    @test b[4] == 2
+    @test b[8] == 1
+    @test_throws BoundsError b[-1]
+    @test_throws BoundsError b[9]
 
-    # Gr(2,5): Betti = 1, 1, 2, 2, 2, 1, 1
-    @test betti_numbers(Gr(2, 5)) == [1, 1, 2, 2, 2, 1, 1]
+    @test parent(betti_numbers(Gr(2, 4))) == [1, 0, 1, 0, 2, 0, 1, 0, 1]
+
+    @test parent(betti_numbers(Gr(2, 5))) == [1, 0, 1, 0, 2, 0, 2, 0, 2, 0, 1, 0, 1]
 
     # Sum of Betti = χ
     @test sum(betti_numbers(cayley_plane())) == 27
@@ -791,7 +799,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # canonical ⊗ anticanonical = structure sheaf (trivial bundle)
     X = projective_space(2)
     product_bundle = canonical_bundle(X) ⊗ anticanonical_bundle(X)
-    @test cohomology(product_bundle)[0] == 1  # H^0(O) = 1
+    @test cohomology(product_bundle)[0] == 1
   end
 
   @testset "Fano index: ambient varieties" begin
@@ -872,6 +880,41 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     L3 = twist(structure_sheaf(X), 1, 3)
     H3 = cohomology(L3)
     @test H3[0] == 35
+  end
+
+  @testset "Cohomology: is_acyclic" begin
+    X = projective_space(1)
+    L = line_bundle(X, -1)
+    @test is_acyclic(L)
+    @test is_acyclic(L; characters=true)
+    @test !is_acyclic(structure_sheaf(X))
+    @test !is_acyclic(line_bundle(X, -2))
+
+    # Both dimensions are 1 - x, where x is the unknown connecting rank.
+    A, B = line_bundle(X, -2), structure_sheaf(X)
+    F = FilteredBundle(X, [A, B])
+    H = cohomology(F)
+    @test !is_determined(H)
+    @test !iszero(H)
+    @test is_acyclic(H) === missing
+    @test is_acyclic(F) === missing
+    @test all(is_acyclic, (L, F)) === missing
+    @test all(is_acyclic, (F, B)) === false
+
+    # The ranks cancel in χ even though neither dimension is known.
+    for G in (FilteredBundle(X, [A, 2 * B]), FilteredBundle(X, [2 * A, B]))
+      @test all(!is_determined, cohomology(G))
+      @test is_acyclic(G) === false
+    end
+
+    # A positive lower bound can rule out acyclicity even when χ = 0.
+    x = symbolic_variable(0)
+    @test is_acyclic(Cohomology([1 + x, 1 + x], 1)) === false
+    @test is_acyclic(Cohomology([x, x], 1)) === missing
+
+    Z = zero_locus(line_bundle(projective_space(2), 1))
+    @test is_acyclic(line_bundle(Z, -1))
+    @test !is_acyclic(structure_sheaf(Z))
   end
 
   @testset "Cohomology: Euler characteristic" begin
@@ -970,7 +1013,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   @testset "Projective space" begin
     V = projective_space(4)
     @test dimension(V) == 4
-    @test betti_numbers(V) == [1, 1, 1, 1, 1]
+    @test parent(betti_numbers(V)) == [1, 0, 1, 0, 1, 0, 1, 0, 1]
   end
 
   @testset "Flag varieties" begin
@@ -1688,31 +1731,130 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # ℙ^3: diagonal Hodge diamond
     X = projective_space(3)
     h = hodge_numbers(X)
-    @test h[1, 1] == 1  # h^{0,0}
-    @test h[2, 2] == 1  # h^{1,1}
-    @test h[3, 3] == 1  # h^{2,2}
-    @test h[4, 4] == 1  # h^{3,3}
-    @test h[1, 2] == 0  # h^{0,1}
-    @test h[2, 1] == 0  # h^{1,0}
+    @test h[0, 0] == 1
+    @test h[1, 1] == 1
+    @test h[2, 2] == 1
+    @test h[3, 3] == 1
+    @test h[0, 1] == 0
+    @test h[1, 0] == 0
 
     # Gr(2, 4): b₀=1, b₂=1, b₄=2, b₆=1, b₈=1
     #           h^{p,q} = 0 for p ≠ q, h^{p,p} = b_{2p}
     X2 = Gr(2, 4)
     h2 = hodge_numbers(X2)
-    @test h2[1, 1] == 1  # h^{0,0} = b₀ = 1
-    @test h2[2, 2] == 1  # h^{1,1} = b₂ = 1
-    @test h2[3, 3] == 2  # h^{2,2} = b₄ = 2
-    @test h2[1, 3] == 0
+    @test h2[0, 0] == 1
+    @test h2[1, 1] == 1
+    @test h2[2, 2] == 2
+    @test h2[0, 2] == 0
+  end
+
+  @testset "Hodge indices are cohomological degrees" begin
+    X = Gr(2, 4)
+    H = hodge_numbers(X)
+    @test axes(H) == (0:4, 0:4)
+    @test firstindex(H, 1) == firstindex(H, 2) == 0
+    @test lastindex(H, 1) == lastindex(H, 2) == 4
+    @test H[0, 0] == H[4, 4] == 1
+    @test H[2, 2] == 2
+    @test parent(H) == BigInt[1 0 0 0 0; 0 1 0 0 0; 0 0 2 0 0; 0 0 0 1 0; 0 0 0 0 1]
+    @test axes(copy(H)) == axes(H)
+    @test axes(map(identity, H)) == axes(H)
+    @test_throws BoundsError H[-1, 0]
+    @test_throws BoundsError H[0, -1]
+    @test_throws BoundsError H[5, 0]
+    @test_throws BoundsError H[0, 5]
+
+    # A nonzero twist distinguishes the two axes: h⁰(Ω¹(3)) = 8 on P².
+    P2 = projective_space(2)
+    for L in (3, [3], line_bundle(P2, 3))
+      T = twisted_hodge_numbers(P2, L)
+      @test axes(T) == (0:2, 0:2)
+      @test T[0, 0] == 10
+      @test T[1, 0] == 8
+      @test T[0, 1] == 0
+    end
+
+    # Zero-dimensional zero loci still have the degree-zero entry.
+    points = zero_locus(line_bundle(projective_space(1), 2))
+    Hpoints = hodge_numbers(points)
+    @test axes(Hpoints) == (0:0, 0:0)
+    @test Hpoints[0, 0] == 2
+
+    # For a cubic fourfold, h³¹ = 1 whereas h²⁰ = 0.
+    Z = zero_locus(line_bundle(projective_space(5), 3))
+    for compute in (hodge_numbers, hodge_numbers_symbolic, hodge_numbers_les)
+      HZ = compute(Z)
+      @test axes(HZ) == (0:4, 0:4)
+      @test HZ[3, 1] == 1
+      @test HZ[2, 0] == 0
+    end
+    for L in (0, [0], structure_sheaf(Z.ambient))
+      T = twisted_hodge_numbers(Z, L)
+      @test axes(T) == (0:4, 0:4)
+      @test T[0, 0] == 1
+    end
+
+    @test sprint(print_hodge_diamond, H) == sprint(print_hodge_diamond, parent(H))
   end
 
   @testset "Twisted Hodge numbers" begin
     # ℙ³, twist 0: h^q(Ω^p) for p ≠ q is 0
     X = projective_space(3)
     H0 = twisted_hodge_numbers(X, 0)
-    @test H0[1, 1] == 1  # h^0(𝒪)
-    @test H0[2, 2] == 1  # h^1(Ω^1)
-    @test H0[3, 3] == 1  # h^2(Ω^2)
-    @test H0[4, 4] == 1  # h^3(Ω^3)
+    @test H0[0, 0] == 1
+    @test H0[1, 1] == 1
+    @test H0[2, 2] == 1
+    @test H0[3, 3] == 1
+  end
+
+  @testset "Twisted Hodge numbers of complete intersections" begin
+    # Two quadrics in ℙ⁵. Reference values from Belmans and Glas,
+    # twisted-hodge-ci (doi:10.5281/zenodo.7006756).
+    P = projective_space(5)
+    Z = zero_locus(2 * line_bundle(P, 2))
+    expected = [
+      19 0 0 0
+      15 0 0 0
+      0 3 0 0
+      1 0 0 0
+    ]
+    for L in (2, [2], line_bundle(P, 2))
+      H = twisted_hodge_numbers(Z, L)
+      @test axes(H) == (0:3, 0:3)
+      @test eltype(H) == AffineExpr
+      @test parent(H) == expected
+    end
+    @test parent(twisted_hodge_numbers(Z, -2)) == reverse(expected; dims=(1, 2))
+    @test parent(twisted_hodge_numbers(Z, 0)) == [1 0 0 0; 0 1 2 0; 0 2 1 0; 0 0 0 1]
+
+    # The middle entry of a K3 surface already includes its diagonal class.
+    P = projective_space(4)
+    S = zero_locus(line_bundle(P, 2) + line_bundle(P, 3))
+    @test twisted_hodge_numbers(S, 0)[1, 1] == 20
+    @test twisted_hodge_numbers(S, 0) == hodge_numbers(S)
+
+    # Removing a linear equation gives a quadric surface.
+    Q = zero_locus(line_bundle(P, 1) + line_bundle(P, 2))
+    @test twisted_hodge_numbers(Q, 2)[1, 0] == 6
+    @test twisted_hodge_numbers(Q, 2)[1, 1] == 0
+    X = zero_locus(zero_bundle(P))
+    @test twisted_hodge_numbers(X, 3) == twisted_hodge_numbers(P, 3)
+    @test twisted_hodge_numbers(X, 10^6)[0, 0] == binomial(big(10^6 + 4), 4)
+
+    # On a plane quartic the canonical twist is positive.
+    P = projective_space(2)
+    C = zero_locus(line_bundle(P, 4))
+    @test parent(twisted_hodge_numbers(C, 1)) == [3 1; 6 0]
+    points = zero_locus(line_bundle(P, 2) + line_bundle(P, 3))
+    for j in (-1, 0, 1)
+      @test twisted_hodge_numbers(points, j)[0, 0] == 6
+    end
+
+    # A higher-rank summand or a nowhere-vanishing section requires the
+    # general zero-locus computation, even when the ambient space is ℙ².
+    point = zero_locus(universal_quotient_bundle(P))
+    @test twisted_hodge_numbers(point, 0)[0, 0] == 1
+    @test twisted_hodge_numbers(zero_locus(structure_sheaf(P)), 0)[0, 0] == 0
   end
 
   @testset "print_hodge_diamond" begin
@@ -1723,6 +1865,15 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test occursin("1", lines1[1])
     @test occursin("0", lines1[2])
     @test occursin("1", lines1[end])
+
+    # The one-argument form writes the same diamond to stdout.
+    mktemp() do _, io
+      redirect_stdout(io) do
+        print_hodge_diamond(hodge_numbers(projective_space(1)))
+      end
+      seekstart(io)
+      @test read(io, String) == out1
+    end
 
     # Gr(2,4): 9 rows; h^{2,2} = b_4 = 2 sits on the middle row.
     out_gr = sprint(print_hodge_diamond, hodge_numbers(Gr(2, 4)))
@@ -1742,19 +1893,19 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     X = projective_space(2)
     P = hochschild_cohomology(X)
     @test P isa PolyvectorParallelogram
-    @test P[0, 0] == 1    # h^0(𝒪) = 1
-    @test P[1, 0] == 8    # h^0(T_ℙ²) = h^0(𝒪(1)^3) = dim Aut(ℙ²) = 8
-    @test P[2, 0] == 10   # h^0(∧²T) = h^0(𝒪(3)) = 10
-    @test P[0, 1] == 0    # h^1(𝒪) = 0
-    @test P[0, 2] == 0    # h^2(𝒪) = 0
+    @test P[0, 0] == 1
+    @test P[1, 0] == 8  # dim Aut(ℙ²) = 8
+    @test P[2, 0] == 10  # ∧²T ≅ 𝒪(3)
+    @test P[0, 1] == 0
+    @test P[0, 2] == 0
 
     # ℙ^1
     X1 = projective_space(1)
     P1 = hochschild_cohomology(X1)
-    @test P1[0, 0] == 1   # h^0(𝒪) = 1
-    @test P1[1, 0] == 3   # h^0(T_ℙ¹) = dim SL₂ = 3
-    @test P1[0, 1] == 0   # h^1(𝒪) = 0
-    @test P1[1, 1] == 0   # h^1(T_ℙ¹) = 0
+    @test P1[0, 0] == 1
+    @test P1[1, 0] == 3  # dim SL₂ = 3
+    @test P1[0, 1] == 0
+    @test P1[1, 1] == 0
   end
 
   @testset "Hochschild cohomology: non-cominuscule filtration (regression)" begin
@@ -1819,12 +1970,12 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   @testset "Twisted Hodge / Hochschild: exceptional types" begin
     let X = adjoint_variety(TypeG2)
       H = twisted_hodge_numbers(X, 0)
-      @test H[1, 1] == 1
-      @test H[1, 2] == 0
-      @test H[2, 1] == 0
+      @test H[0, 0] == 1
+      @test H[0, 1] == 0
+      @test H[1, 0] == 0
       d = dimension(X)
       for p in 0:d, q in 0:d
-        p == q || @test H[p + 1, q + 1] == 0
+        p == q || @test H[p, q] == 0
       end
 
       P = hochschild_cohomology(X)
@@ -1835,7 +1986,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
     let X = coadjoint_variety(TypeG2)
       H = twisted_hodge_numbers(X, 0)
-      @test H[1, 1] == 1
+      @test H[0, 0] == 1
       P = hochschild_cohomology(X)
       @test P[0, 0] == 1
     end
@@ -2169,7 +2320,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
     H_zero = cohomology(zero_bundle(Z))
     @test is_determined(H_zero)
-    @test all(is_zero_expr, H_zero.entries)
+    @test iszero(H_zero)
 
     H_TZ = cohomology(TZ)
     @test H_TZ.entries == AffineExpr.([0, 101, 1, 0])
@@ -2196,7 +2347,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
     hodge = hodge_numbers(Z)
     for p in 0:dimension(Z)
-      chi_hodge = sum((-1)^q * hodge[p + 1, q + 1] for q in 0:dimension(Z))
+      chi_hodge = sum((-1)^q * hodge[p, q] for q in 0:dimension(Z))
       @test euler_characteristic(exterior_power(cotangent_bundle(Z), p)) == chi_hodge
     end
 
@@ -2350,6 +2501,23 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test euler_characteristic(Z_q) == 4                       # χ_top
   end
 
+  @testset "ZeroLocus: complete intersections" begin
+    P = projective_space(5)
+    @test is_complete_intersection(zero_locus(zero_bundle(P)))
+    @test is_complete_intersection(zero_locus(line_bundle(P, 1)))
+    @test is_complete_intersection(zero_locus(2 * line_bundle(P, 2)))
+    @test !is_complete_intersection(zero_locus(universal_quotient_bundle(P)))
+
+    G = Gr(2, 5)
+    @test is_complete_intersection(zero_locus(line_bundle(G, 1) + line_bundle(G, 2)))
+    @test !is_complete_intersection(
+      zero_locus(line_bundle(G, 1) + dual(universal_subbundle(G)))
+    )
+
+    X = product(projective_space(1), projective_space(2))
+    @test is_complete_intersection(zero_locus(line_bundle(X, [0, 1])))
+  end
+
   @testset "ZeroLocus: CY detection" begin
     X = projective_space(4)
     @test is_calabi_yau(zero_locus(line_bundle(X, 5))) == true   # det = anticanonical
@@ -2470,25 +2638,64 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test H_tw[0] == AffineExpr(1)
   end
 
+  @testset "ZeroLocus: Betti numbers" begin
+    for (n, degree, expected) in (
+      (2, 3, [1, 2, 1]),
+      (3, 4, [1, 0, 22, 0, 1]),
+      (4, 3, [1, 0, 1, 10, 1, 0, 1]),
+      (4, 5, [1, 0, 1, 204, 1, 0, 1]),
+      (5, 3, [1, 0, 1, 0, 23, 0, 1, 0, 1]),
+    )
+      Z = zero_locus(line_bundle(projective_space(n), degree))
+      b = betti_numbers(Z)
+      @test axes(b) == (0:(2 * dimension(Z)),)
+      @test eltype(b) == AffineExpr
+      @test all(is_determined, b)
+      @test parent(b) == expected
+      @test sum((-1)^k * b[k] for k in axes(b, 1)) == euler_characteristic(Z)
+    end
+
+    points = zero_locus(line_bundle(projective_space(1), 2))
+    b = betti_numbers(points)
+    @test axes(b) == (0:0,)
+    @test b[0] == 2
+    @test_throws BoundsError b[1]
+
+    W = zero_locus(line_bundle(projective_space(4), 3))
+    P1 = zero_locus(zero_bundle(projective_space(1)))
+    @test parent(betti_numbers(product(W, P1))) == [1, 0, 2, 10, 2, 10, 2, 0, 1]
+
+    G = Gr(2, 6)
+    Z = zero_locus(symmetric_power(dual(universal_subbundle(G)), 3))
+    b = betti_numbers(Z)
+    @test !is_determined(b[3])
+    @test b[0] == b[8] == 1
+    @test sum((-1)^k * b[k] for k in axes(b, 1)) == 324
+
+    G = product(projective_space(1), projective_space(5))
+    Z = zero_locus(2 * line_bundle(G, [1, 0]))
+    @test all(is_zero_expr, betti_numbers(Z))
+  end
+
   @testset "ZeroLocus: Hodge numbers (CY3)" begin
     # Quintic CY3: h^{1,1}=1, h^{2,1}=101
     X = projective_space(4)
     Z = zero_locus(line_bundle(X, 5))
     h = hodge_numbers(Z)
-    @test h[1, 1] == 1   # h^{0,0}
-    @test h[1, 4] == 1   # h^{0,3}
-    @test h[2, 2] == 1   # h^{1,1}
-    @test h[3, 2] == 101 # h^{2,1}
-    @test h[2, 3] == 101 # h^{1,2} = h^{2,1}
-    @test h[3, 3] == 1   # h^{2,2} = h^{1,1}
+    @test h[0, 0] == 1
+    @test h[0, 3] == 1
+    @test h[1, 1] == 1
+    @test h[2, 1] == 101
+    @test h[1, 2] == 101
+    @test h[2, 2] == 1
 
     # Two cubics in P^5: CY3, h^{1,1}=1, h^{2,1}=73
     X5 = projective_space(5)
     E = 2 * line_bundle(X5, 3)
     Z5 = zero_locus(E)
     h5 = hodge_numbers(Z5)
-    @test h5[2, 2] == 1   # h^{1,1}
-    @test h5[3, 2] == 73  # h^{2,1}
+    @test h5[1, 1] == 1
+    @test h5[2, 1] == 73
   end
 
   @testset "ZeroLocus: Hodge numbers (Fano 4-fold)" begin
@@ -2497,22 +2704,22 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # Quadric 4-fold: h^{1,1}=1, h^{2,2}=2
     Z_q = zero_locus(line_bundle(X, 2))
     h_q = hodge_numbers(Z_q)
-    @test h_q[2, 2] == 1  # h^{1,1}
-    @test h_q[3, 3] == 2  # h^{2,2}
+    @test h_q[1, 1] == 1
+    @test h_q[2, 2] == 2
 
     # Cubic 4-fold: h^{1,1}=1, h^{1,3}=1, h^{2,2}=21
     Z_c = zero_locus(line_bundle(X, 3))
     h_c = hodge_numbers(Z_c)
-    @test h_c[2, 2] == 1  # h^{1,1}
-    @test h_c[2, 4] == 1  # h^{1,3}
-    @test h_c[3, 3] == 21 # h^{2,2}
+    @test h_c[1, 1] == 1
+    @test h_c[1, 3] == 1
+    @test h_c[2, 2] == 21
 
     # Quartic 4-fold: h^{1,1}=1, h^{1,3}=21, h^{2,2}=142
     Z_4 = zero_locus(line_bundle(X, 4))
     h_4 = hodge_numbers(Z_4)
-    @test h_4[2, 2] == 1   # h^{1,1}
-    @test h_4[2, 4] == 21  # h^{1,3}
-    @test h_4[3, 3] == 142 # h^{2,2}
+    @test h_4[1, 1] == 1
+    @test h_4[1, 3] == 21
+    @test h_4[2, 2] == 142
   end
 
   @testset "ZeroLocus: Hodge numbers (empty zero locus)" begin
@@ -2524,6 +2731,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     Z = zero_locus(direct_sum(line_bundle(X, [1, 0]), line_bundle(X, [1, 0])))
     @test dimension(Z) == 4
     h = hodge_numbers(Z)
+    @test axes(h) == (0:4, 0:4)
     @test all(is_determined(x) && x.constant == 0 for x in h)
   end
 
@@ -2540,9 +2748,10 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
     # Hodge diamond via Künneth: P^1 × (cubic 3-fold) is diagonal 1,2,2,2,1 with h^{2,1}=5
     H = hodge_numbers(Z)
+    @test axes(H) == (0:4, 0:4)
     @test all(is_determined, H)
-    @test H[2, 2] == 2 && H[3, 3] == 2      # h^{1,1}, h^{2,2}
-    @test H[3, 2] == 5 && H[2, 3] == 5      # h^{2,1}, h^{1,2}
+    @test H[1, 1] == 2 && H[2, 2] == 2
+    @test H[2, 1] == 5 && H[1, 2] == 5
 
     # Polyvectors and tangent-bundle cohomology also come out via Künneth.
     @test all(is_determined, hochschild_cohomology(Z).data)
@@ -2564,7 +2773,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test dimension(two_points) == 0 && euler_characteristic(two_points) == 2
     Z2 = product(W, two_points)
     @test n_factors(Z2) == 2
-    @test hodge_numbers(Z2)[1, 1] == 2      # two connected components
+    @test hodge_numbers(Z2)[0, 0] == 2      # two connected components
   end
 
   @testset "ZeroLocus: Hodge numbers (Grassmannian)" begin
@@ -2574,8 +2783,8 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     Z = zero_locus(E)
     @test dimension(Z) == 4
     h = hodge_numbers(Z)
-    @test h[2, 2] == 1  # h^{1,1}
-    @test h[3, 3] == 8  # h^{2,2}
+    @test h[1, 1] == 1
+    @test h[2, 2] == 8
   end
 
   @testset "ZeroLocus: conormal χ recursion" begin
@@ -2599,7 +2808,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       @testset "$label" begin
         Z = zero_locus(E)
         @test dimension(Z) == 2
-        @test hodge_numbers(Z) == k3_hodge
+        @test parent(hodge_numbers(Z)) == k3_hodge
       end
     end
 
@@ -2792,6 +3001,53 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test is_exceptional_pair(structure_sheaf(X), line_bundle(X, 1), Z)
   end
 
+  @testset "Exceptionality with symbolic Ext groups" begin
+    # On a (1, 2) section of Gr(2, 5) the self-Ext dimensions of Sym² U^∨
+    # are (1, x, x, 0, 0). The Euler characteristic alone cannot decide.
+    G = Gr(2, 5)
+    Z = zero_locus(line_bundle(G, 1) + line_bundle(G, 2))
+    E = symmetric_power(dual(universal_subbundle(G)), 2)
+    @test is_exceptional(E, Z) === missing
+    @test is_exceptional_sequence([E], Z) === missing
+    @test is_strong_exceptional_sequence([E], Z) === missing
+    @test is_exceptional_pair(E, E, Z) === false
+    @test is_exceptional_sequence([E, E], Z) === false
+    @test is_exceptional(2 * structure_sheaf(G), Z) === false
+
+    # The restriction to a smooth (1, 1) curve is O(-1) on ℙ¹.
+    # The Koszul computation leaves the two dimensions equal to x.
+    X = product(projective_space(1), projective_space(1))
+    Z = zero_locus(line_bundle(X, [1, 1]))
+    E = line_bundle(X, [-2, 1])
+    F = structure_sheaf(X)
+    @test_logs begin
+      @test is_exceptional_pair(E, F, Z) === missing
+      @test is_strong_exceptional_pair(E, F, Z) === missing
+      @test is_exceptional_sequence([E, F], Z) === missing
+      @test is_strong_exceptional_sequence([E, F], Z) === missing
+    end
+    # A later repeated object rules out both sequences.
+    @test is_exceptional_sequence([E, F, F], Z) === false
+    @test is_strong_exceptional_sequence([E, F, F], Z) === false
+
+    # On the (1, 3) curve Z ≅ ℙ¹ this is the strong pair (O(-1), O).
+    # Koszul gives (2 + x, x) for the forward Ext groups and leaves x = 0 undecided.
+    Z = zero_locus(line_bundle(X, [1, 3]))
+    E = line_bundle(X, [-1, 2])
+    @test is_exceptional_pair(E, F, Z) === true
+    @test is_strong_exceptional_pair(E, F, Z) === missing
+    @test is_strong_exceptional_sequence([E, F], Z) === missing
+    @test is_exceptional_sequence([E, F], Z) === true
+
+    # A nonzero forward Ext¹ rules out strong exceptionality even when
+    # the reverse Ext groups are undetermined.
+    Z = zero_locus(line_bundle(X, [3, 3]))
+    E = line_bundle(X, [3, -2])
+    @test is_exceptional_pair(E, F, Z) === missing
+    @test is_strong_exceptional_pair(E, F, Z) === false
+    @test is_exceptional(F, Z) === false
+  end
+
   @testset "Exceptional sequence on zero locus: Fano lines on Q₁∩Q₂, g=3" begin
     # Conjecture: F₁(Q₁∩Q₂) for g=3 has (g-1)(2g-5) = 2 exceptional objects
     # F = Z((Sym²U^∨)^⊕2) on Gr(2,8)
@@ -2830,9 +3086,9 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     H_sym = hodge_numbers_symbolic(Z)
     H_num = hodge_numbers(Z)
     for p in 0:3, q in 0:3
-      @test is_determined(H_sym[p + 1, q + 1])
-      @test is_determined(H_num[p + 1, q + 1])
-      @test H_sym[p + 1, q + 1].constant == H_num[p + 1, q + 1].constant
+      @test is_determined(H_sym[p, q])
+      @test is_determined(H_num[p, q])
+      @test H_sym[p, q].constant == H_num[p, q].constant
     end
 
     # Constraint propagation: h^{1,0} = 0 for Küchle c6 Fano fourfold
@@ -2840,12 +3096,12 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     E2 = 4 * line_bundle(X2, 1)
     Z2 = zero_locus(E2)
     H2 = hodge_numbers_symbolic(Z2)
-    @test is_determined(H2[2, 1])       # h^{1,0} determined
-    @test H2[2, 1].constant == 0        # h^{1,0} = 0
-    @test is_determined(H2[2, 5])       # h^{1,4} determined
-    @test H2[2, 5].constant == 0        # h^{1,4} = 0
-    @test H2[2, 2].constant == 1        # h^{1,1} = 1
-    @test H2[3, 3].constant == 8        # h^{2,2} = 8
+    @test is_determined(H2[1, 0])
+    @test H2[1, 0].constant == 0
+    @test is_determined(H2[1, 4])
+    @test H2[1, 4].constant == 0
+    @test H2[1, 1].constant == 1
+    @test H2[2, 2].constant == 8
 
     # Hodge + Serre symmetry in symbolic result
     X3 = projective_space(5)
@@ -2853,11 +3109,11 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     H3 = hodge_numbers_symbolic(Z3)
     # h^{p,q} = h^{q,p} (Hodge symmetry)
     for p in 0:4, q in 0:4
-      @test H3[p + 1, q + 1] == H3[q + 1, p + 1]
+      @test H3[p, q] == H3[q, p]
     end
     # h^{p,q} = h^{d-p,d-q} (Serre duality)
     for p in 0:4, q in 0:4
-      @test H3[p + 1, q + 1] == H3[5 - p, 5 - q]
+      @test H3[p, q] == H3[4 - p, 4 - q]
     end
   end
 
@@ -2888,16 +3144,16 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     Z1 = zero_locus(E1)
     @test dimension(Z1) == 4
     h1 = hodge_numbers(Z1)
-    @test h1[1, 1] == 1   # h^{0,0}
-    @test h1[2, 1] == 0   # h^{1,0}
-    @test h1[3, 1] == 1   # h^{2,0}: the holomorphic symplectic form
-    @test h1[3, 5] == 1   # h^{2,4}
+    @test h1[0, 0] == 1
+    @test h1[1, 0] == 0
+    @test h1[2, 0] == 1  # The holomorphic symplectic form.
+    @test h1[2, 4] == 1
     # Parameter-free consequences matching h^{1,1} = h^{1,3} = 21, h^{2,2} = 232:
-    @test h1[3, 3] - 2 * h1[3, 2] == AffineExpr(232)          # h^{2,2} - 2h^{2,1}
-    @test h1[2, 2] - h1[2, 3] + h1[2, 4] == AffineExpr(42)    # h^{1,1} - h^{1,2} + h^{1,3}
+    @test h1[2, 2] - 2 * h1[2, 1] == AffineExpr(232)
+    @test h1[1, 1] - h1[1, 2] + h1[1, 3] == AffineExpr(42)
     # Hodge symmetry and Serre duality hold identically in the parameters.
-    @test h1[2, 3] == h1[3, 2]
-    @test h1[2, 2] == h1[4, 4]
+    @test h1[1, 2] == h1[2, 1]
+    @test h1[1, 1] == h1[3, 3]
 
     # Debarre–Voisin variety — Debarre–Voisin (2010)
     # Zero locus of ∧³(S*) on Gr(6,10); dim = 24 - 20 = 4.
@@ -2907,9 +3163,9 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     Z2 = zero_locus(E2)
     @test dimension(Z2) == 4
     h2 = hodge_numbers(Z2)
-    @test h2[1, 1] == 1
-    @test h2[3, 1] == 1
-    @test h2[3, 3] - 2 * h2[3, 2] == AffineExpr(232)
+    @test h2[0, 0] == 1
+    @test h2[2, 0] == 1
+    @test h2[2, 2] - 2 * h2[2, 1] == AffineExpr(232)
     @test h1 == h2
   end
 
@@ -2917,18 +3173,17 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # Selected families from Küchle, Math. Z. 218 (1995), 563–575.
     # Invariants verified against the paper and by χ_top = 2 + 2b₂ + 2h¹³ + h²²
     # (using b₃=0 and b₂=h¹¹ for these Fano fourfolds).
-    # Note: h^{p,q} is at matrix index h[p+1, q+1].
     # These families are Fano (not CY), so Serre duality H^k(F) = H^{d-k}(F*)
     # must NOT be applied when computing cohomology of bundles on the zero locus.
 
     # b2: O(2)² on Gr(2,5)   — h¹¹=1, h¹³=20, h²²=132, χ_top=176
     let X = Gr(2, 5), E = 2 * line_bundle(X, 2), Z = zero_locus(E), h = hodge_numbers(Z)
       @test dimension(Z) == 4
-      @test h[2, 2] == 1     # h^{1,1}
-      @test h[2, 4] == 20    # h^{1,3}
-      @test h[3, 3] == 132   # h^{2,2}
+      @test h[1, 1] == 1
+      @test h[1, 3] == 20
+      @test h[2, 2] == 132
       # χ_top = 2 + 2b₂ + 2h¹³ + h²²
-      @test 2 + 2 * h[2, 2] + 2 * h[2, 4] + h[3, 3] == 176
+      @test 2 + 2 * h[1, 1] + 2 * h[1, 3] + h[2, 2] == 176
     end
 
     # b6: O(1)³ + O(2) on Gr(2,6)   — h¹¹=1, h¹³=15, h²²=106, χ_top=140
@@ -2936,10 +3191,10 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       Z = zero_locus(E), h = hodge_numbers(Z)
 
       @test dimension(Z) == 4
-      @test h[2, 2] == 1     # h^{1,1}
-      @test h[2, 4] == 15    # h^{1,3}
-      @test h[3, 3] == 106   # h^{2,2}
-      @test 2 + 2 * h[2, 2] + 2 * h[2, 4] + h[3, 3] == 140
+      @test h[1, 1] == 1
+      @test h[1, 3] == 15
+      @test h[2, 2] == 106
+      @test 2 + 2 * h[1, 1] + 2 * h[1, 3] + h[2, 2] == 140
     end
 
     # b7: O(1)⁶ on Gr(2,7)   — h¹¹=1, h¹³=6, h²²=57, χ_top=73
@@ -2947,10 +3202,10 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       h = hodge_numbers(Z)
 
       @test dimension(Z) == 4
-      @test h[2, 2] == 1     # h^{1,1}
-      @test h[2, 4] == 6     # h^{1,3}
-      @test h[3, 3] == 57    # h^{2,2}
-      @test 2 + 2 * h[2, 2] + 2 * h[2, 4] + h[3, 3] == 73
+      @test h[1, 1] == 1
+      @test h[1, 3] == 6
+      @test h[2, 2] == 57
+      @test 2 + 2 * h[1, 1] + 2 * h[1, 3] + h[2, 2] == 73
     end
 
     # b10: O(2) + Q*(1) on Gr(2,7)   — h¹¹=1, h¹³=14, h²²=100, χ_top=132
@@ -2960,10 +3215,10 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       h = hodge_numbers(Z)
 
       @test dimension(Z) == 4
-      @test h[2, 2] == 1     # h^{1,1}
-      @test h[2, 4] == 14    # h^{1,3}
-      @test h[3, 3] == 100   # h^{2,2}
-      @test 2 + 2 * h[2, 2] + 2 * h[2, 4] + h[3, 3] == 132
+      @test h[1, 1] == 1
+      @test h[1, 3] == 14
+      @test h[2, 2] == 100
+      @test 2 + 2 * h[1, 1] + 2 * h[1, 3] + h[2, 2] == 132
     end
 
     # c3: Q*(1)² on Gr(3,7)   — h¹¹=1, h¹³=0, h²²=15, χ_top=19
@@ -2971,10 +3226,10 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       E = direct_sum(Qd1, Qd1), Z = zero_locus(E), h = hodge_numbers(Z)
 
       @test dimension(Z) == 4
-      @test h[2, 2] == 1     # h^{1,1}
-      @test h[2, 4] == 0     # h^{1,3}
-      @test h[3, 3] == 15    # h^{2,2}
-      @test 2 + 2 * h[2, 2] + 2 * h[2, 4] + h[3, 3] == 19
+      @test h[1, 1] == 1
+      @test h[1, 3] == 0
+      @test h[2, 2] == 15
+      @test 2 + 2 * h[1, 1] + 2 * h[1, 3] + h[2, 2] == 19
     end
 
     # c7: O(1) + (∧²Q* ⊗ O(1)) on Gr(3,8)   — h¹¹=2, h¹³=1, h²²=22, χ_top=30
@@ -2985,10 +3240,10 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       Z = zero_locus(E), h = hodge_numbers(Z)
 
       @test dimension(Z) == 4
-      @test h[2, 2] == 2     # h^{1,1}
-      @test h[2, 4] == 1     # h^{1,3}
-      @test h[3, 3] == 22    # h^{2,2}
-      @test 2 + 2 * h[2, 2] + 2 * h[2, 4] + h[3, 3] == 30
+      @test h[1, 1] == 2
+      @test h[1, 3] == 1
+      @test h[2, 2] == 22
+      @test 2 + 2 * h[1, 1] + 2 * h[1, 3] + h[2, 2] == 30
     end
   end
 
@@ -3010,28 +3265,28 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
       # Non-negative constant parts for all entries
       for p in 0:6, q in 0:6
-        @test h[p + 1, q + 1].constant >= 0
+        @test h[p, q].constant >= 0
       end
 
       # Determined entries
-      @test is_determined(h[1, 1])  # h^{0,0}
+      @test is_determined(h[0, 0])
+      @test h[0, 0] == 1
+      @test is_determined(h[6, 6])
+      @test h[6, 6] == 1
+      @test is_determined(h[1, 1])
       @test h[1, 1] == 1
-      @test is_determined(h[7, 7])  # h^{6,6}
-      @test h[7, 7] == 1
-      @test is_determined(h[2, 2])  # h^{1,1}
-      @test h[2, 2] == 1
 
       # h^{1,2} has constant part 3 (undetermined — symbolic expression)
-      @test h[2, 3].constant == 3
-      @test !is_determined(h[2, 3])
+      @test h[1, 2].constant == 3
+      @test !is_determined(h[1, 2])
 
       # h^{2,5} = 0 (correctly enforced by combined Hodge–Serre constraint)
-      @test is_determined(h[3, 6])
-      @test h[3, 6] == 0
+      @test is_determined(h[2, 5])
+      @test h[2, 5] == 0
 
       # Symmetry: h^{p,q} = h^{d-p,d-q} (Serre duality)
       for p in 0:6, q in 0:6
-        @test h[p + 1, q + 1] == h[7 - p, 7 - q]
+        @test h[p, q] == h[6 - p, 6 - q]
       end
     end
   end
@@ -3042,6 +3297,15 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   # ═══════════════════════════════════════════════════════════════════════════
 
   @testset "ZeroLocus: Hochschild cohomology" begin
+    # The anticanonical twist on the intersection of two quadrics is 2.
+    let P = projective_space(5), Z = zero_locus(2 * line_bundle(P, 2))
+      V = hochschild_cohomology(Z)
+      H = twisted_hodge_numbers(Z, 2)
+      @test all(is_determined, V.data)
+      @test all(V[p, q] == H[3 - p, q] for p in 0:3, q in 0:3)
+      @test V[1, 1] == 3
+    end
+
     # Cubic surface (dim=2): degree 3 in ℙ³
     let X = projective_space(3), Z = zero_locus(line_bundle(X, 3))
       P = hochschild_cohomology(Z)
@@ -3228,12 +3492,14 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       @test [H[i] for i in 0:2] == AffineExpr.([0, 20, 0])
     end
 
-    # Cubic threefold: h⁰ - h¹ is pinned by χ even though the pair is open.
-    let Z = zero_locus(line_bundle(projective_space(4), 3))
+    # The normal sequence alone leaves h⁰ and h¹ undetermined.
+    P = projective_space(4)
+    for (a, expected) in ((2, [10, 0, 0, 0]), (3, [0, 10, 0, 0]))
+      Z = zero_locus(line_bundle(P, a))
       H = cohomology(tangent_bundle(Z))
-      alt = PartialFlagVarieties._alternating_sum(H.entries)
-      @test alt == AffineExpr(euler_characteristic(tangent_bundle(Z)))
-      @test is_zero_expr(H[2]) && is_zero_expr(H[3])
+      @test H.entries == AffineExpr.(expected)
+      @test PartialFlagVarieties._alternating_sum(H.entries) ==
+        euler_characteristic(tangent_bundle(Z))
     end
   end
 
@@ -3368,7 +3634,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       @test does_E1_degenerate(S)
       H = cohomology(F)
       @test all(is_determined, H.entries)
-      @test H[0] == 15  # H^0(T) = sl(4)
+      @test H[0] == 15
       @test all(is_zero_expr(H[q]) for q in 1:dimension(Gr(2, 4)))
     end
 
@@ -3383,7 +3649,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       H = cohomology(exterior_power(Omega, p))
       for q in 0:dimension(X)
         if is_determined(H[q])
-          @test H[q] == (p == q ? betti[p + 1] : 0)
+          @test H[q] == (p == q ? betti[2 * p] : 0)
         end
       end
     end
@@ -3748,7 +4014,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       @test length(nonzero) <= 1
 
       if isempty(nonzero)
-        @test all(iszero(H[i]) for i in 0:lastindex(H))
+        @test is_acyclic(H)
       else
         d = only(nonzero)
         HR = cohomology(Rq[d])
@@ -3772,16 +4038,16 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     h = hodge_numbers(zero_locus(line_bundle(X, 1)))
     for p in 0:6, q in 0:6
       p + q < 6 || continue
-      @test h[p + 1, q + 1] == (p == q ? betti[p + 1] : 0)
+      @test h[p, q] == (p == q ? betti[2 * p] : 0)
     end
-    @test h[4, 4] == 4
+    @test h[3, 3] == 4
 
     # Fano threefold O(1)^4: h^{1,1} = 1 by Lefschetz and χ(Ω¹) = 4
     # forces h^{1,2} = 5.
     E = 4 * line_bundle(X, 1)
     h3 = hodge_numbers(zero_locus(E))
-    @test h3[2, 2] == 1
-    @test h3[2, 3] == 5
+    @test h3[1, 1] == 1
+    @test h3[1, 2] == 5
   end
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -3791,9 +4057,9 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   @testset "twisted_hodge_numbers: Kodaira-Akizuki-Nakano" begin
     Z = zero_locus(line_bundle(projective_space(4), 3))
     M = twisted_hodge_numbers(Z, 1)
-    @test all(M[p + 1, q + 1] == 0 for p in 0:3, q in 0:3 if p + q > 3)
+    @test all(M[p, q] == 0 for p in 0:3, q in 0:3 if p + q > 3)
     M2 = twisted_hodge_numbers(Z, -1)
-    @test all(M2[p + 1, q + 1] == 0 for p in 0:3, q in 0:3 if p + q < 3)
+    @test all(M2[p, q] == 0 for p in 0:3, q in 0:3 if p + q < 3)
   end
 
   @testset "is_ample_line_bundle" begin
@@ -3820,9 +4086,9 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     Z = zero_locus(direct_sum(E, line_bundle(X, 1)))
     h = hodge_numbers(Z)
     @test all(is_determined, h)
-    @test h[3, 3] == 3  # h^{2,2} = h^{2,2}(Z(E)) = b_4(Gr(2,8)) by Lefschetz
-    @test h[4, 4] == 3  # h^{3,3} via Serre duality
-    @test h[3, 4] == 2  # middle-degree row
+    @test h[2, 2] == 3
+    @test h[3, 3] == 3  # By Serre duality.
+    @test h[2, 3] == 2  # middle-degree row
   end
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -3841,7 +4107,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     let X = Gr(2, 5), S = universal_subbundle(X)
       Z = zero_locus(symmetric_power(dual(S), 2))
       @test hodge_numbers(Z) == hodge_numbers_symbolic(Z)
-      @test hodge_numbers(Z)[2, 2] == 1
+      @test hodge_numbers(Z)[1, 1] == 1
 
       # Sym²S itself has no global sections: there is no regular section and
       # the zero-locus premise fails, which the solver now detects instead of
@@ -3857,9 +4123,9 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       h2 = hodge_numbers_symbolic(Z)
       d = dimension(Z)
       for p in 0:d, q in 0:d
-        @test h1[p + 1, q + 1] == h2[p + 1, q + 1]
+        @test h1[p, q] == h2[p, q]
       end
-      @test h1[2, 2] - symbolic_variable(0) == AffineExpr(8)
+      @test h1[1, 1] - symbolic_variable(0) == AffineExpr(8)
     end
 
     let Z = zero_locus("44.70")
@@ -3870,9 +4136,9 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
         0 0 0 2 0
         0 0 0 0 1
       ])
-      @test hodge_numbers(Z) == expected
-      @test hodge_numbers_symbolic(Z) == expected
-      @test hodge_numbers_les(Z) == expected
+      @test parent(hodge_numbers(Z)) == expected
+      @test parent(hodge_numbers_symbolic(Z)) == expected
+      @test parent(hodge_numbers_les(Z)) == expected
     end
 
     let Z = zero_locus("2044.5m")
@@ -3888,8 +4154,8 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
         ],
       )
       H = hodge_numbers_symbolic(Z)
-      @test H == expected
-      @test hodge_numbers_les(Z) == expected
+      @test parent(H) == expected
+      @test parent(hodge_numbers_les(Z)) == expected
       @test all(!is_determined(e) || e.constant >= 0 for e in H)
     end
   end

@@ -17,6 +17,7 @@ module PartialFlagVarieties
 
 using Semisimple
 using LRUCache
+using OffsetArrays: OffsetMatrix, OffsetVector
 using Preferences
 using PrettyTables
 using StaticArrays
@@ -60,6 +61,7 @@ include("ZeroLoci.jl")
 include("ZeroLocusBundles.jl")
 include("Labels.jl")
 include("ExceptionalCollections.jl")
+include("CompleteIntersections.jl")
 include("Hodge.jl")
 include("CacheConfig.jl")
 include("SpectralSequence.jl")
@@ -95,6 +97,7 @@ export tautological_bundles, universal_subbundles
 export hodge_numbers, twisted_hodge_numbers, hochschild_cohomology
 export PolyvectorParallelogram
 export ZeroLocus, ZeroLocusBundle, zero_locus, ambient_variety, defining_bundle, is_sublocus
+export is_complete_intersection
 export restrict
 export codimension, normal_bundle, conormal_bundle
 export koszul_terms
@@ -172,6 +175,7 @@ end
     Z = zero_locus(L)
     euler_characteristic(Z)
     hodge_numbers(Z)
+    betti_numbers(Z)
   end
 end
 
