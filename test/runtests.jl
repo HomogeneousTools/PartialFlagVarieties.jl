@@ -2636,6 +2636,17 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     E = 2 * line_bundle(X5, 3)
     @test is_calabi_yau(zero_locus(E)) == true
     @test is_strict_calabi_yau(zero_locus(E)) == true
+
+    # The 4-planes on a smooth intersection of two quadrics in ℙ¹¹ form
+    # a genus-five Jacobian (Wang, arXiv:1302.2385, §1). The Koszul
+    # computation leaves the intermediate cohomology of O_Z symbolic.
+    X = partial_flag_variety(TypeD{6}, (5, 6))
+    U = universal_subbundle(X)
+    Z = zero_locus(symmetric_power(dual(U), 2))
+    @test is_calabi_yau(Z)
+    @test is_strict_calabi_yau(Z) === missing
+    # An undecided strictness check must not force h⁰(T_Z) = 0.
+    @test !is_determined(cohomology(tangent_bundle(Z))[0])
   end
 
   @testset "ZeroLocus: is_strongly_fano" begin
@@ -2862,7 +2873,11 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     P = projective_space(3)
     C = zero_locus(2 * line_bundle(P, 2))
     S = zero_locus(line_bundle(P, 4))
-    @test cohomology(structure_sheaf(product(C, S))).entries == AffineExpr.([1, 1, 1, 1])
+    CS = product(C, S)
+    @test cohomology(structure_sheaf(CS)).entries == AffineExpr.([1, 1, 1, 1])
+    @test is_calabi_yau(CS)
+    @test is_strict_calabi_yau(CS) === false
+    @test cohomology(tangent_bundle(CS))[0] == 1
 
     # Topological χ is multiplicative over the product.
     @test euler_characteristic(Z) == euler_characteristic(W) * euler_characteristic(P1)

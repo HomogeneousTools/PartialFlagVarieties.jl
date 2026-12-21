@@ -760,13 +760,13 @@ function is_calabi_yau(Z::ZeroLocus)
 end
 
 """
-    is_strict_calabi_yau(Z::ZeroLocus) -> Bool
+    is_strict_calabi_yau(Z::ZeroLocus) -> Union{Bool,Missing}
 
-Check whether the zero locus ``Z`` is a strict Calabi–Yau variety:
-1. ``c_1(Z) = 0`` (equivalently ``\\det(\\mathcal{E}) \\cong \\omega_X^\\vee``,
-   or trivially when ``\\dim Z = 0``)
-2. ``\\mathrm{H}^0(Z, \\mathcal{O}_Z) = 1`` (``Z`` is connected)
-3. ``\\mathrm{H}^i(Z, \\mathcal{O}_Z) = 0`` for ``0 < i < \\dim Z``
+Check [`is_calabi_yau`](@ref) and require
+``\\mathrm{h}^0(Z, \\mathcal{O}_Z) = 1`` and
+``\\mathrm{H}^i(Z, \\mathcal{O}_Z) = 0`` for ``0 < i < \\dim Z``.
+Return `true` if all conditions hold, `false` if any fails and `missing`
+if the computed cohomology leaves the answer undecided.
 
 # Examples
 ```jldoctest
@@ -783,10 +783,12 @@ false
 """
 function is_strict_calabi_yau(Z::ZeroLocus)
   is_calabi_yau(Z) || return false
+  # In dimension zero is_calabi_yau already checks that Z is a single point.
+  dimension(Z) == 0 && return true
 
-  d = dimension(Z)
+  # Serre duality identifies the top cohomology with the dual of H⁰.
   H = cohomology(structure_sheaf(Z))
-  H[0] == 1 && all(H[i] == 0 for i in 1:(d - 1))
+  return _matches_cohomology(@view(H.entries[1:(end - 1)]), 1)
 end
 
 """
