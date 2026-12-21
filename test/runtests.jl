@@ -149,14 +149,10 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       check_dual(zero_locus(L + L), 5, 0)
     end
 
-    @testset "Defaults, cache reuse, and validation" begin
-      PartialFlagVarieties.clear_caches!()
+    @testset "Polarizations and validation" begin
       X = projective_space(2)
       @test projective_dual_degree(X) === nothing
       check_dual(X, 3, 0, line_bundle(X, 2))
-      after_degree = PartialFlagVarieties.cache_info().projective_dual
-      @test projective_dual_codimension(X, line_bundle(X, 2)) == 1
-      @test PartialFlagVarieties.cache_info().projective_dual.hits == after_degree.hits + 1
       @test projective_dual_degree(X) === nothing
       set_polarization!(X, 3)
       check_dual(X, 12)
@@ -189,10 +185,34 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
         Z, line_bundle(zero_locus(line_bundle(X, 3)), 1)
       )
       @test_throws ArgumentError projective_dual_degree(Z, cotangent_bundle(Z))
-      PartialFlagVarieties.configure_caches!(; budget=64 * 1024^2)
-      @test PartialFlagVarieties.cache_info().projective_dual.maxsize > 0
+    end
+
+    @testset "One cache entry per embedding" begin
       PartialFlagVarieties.clear_caches!()
-      @test PartialFlagVarieties.cache_info().projective_dual.currentsize == 0
+      P = projective_space(2)
+      L = line_bundle(P, 2)
+      Z = zero_locus(zero_bundle(P))
+      @test projective_dual_degree(P, L) == 3
+      @test projective_dual_codimension(Z, L) == 1
+      @test projective_dual_defect(Z, restrict(Z, L)) == 0
+      info = PartialFlagVarieties.cache_info().projective_dual
+      @test info.misses == 1
+      @test info.hits == 2
+
+      # A linear section has empty dual. Cache that answer without retaining
+      # the Koszul powers attached to Z, and charge for the key as well.
+      PartialFlagVarieties.clear_caches!()
+      L = line_bundle(projective_space(5), 1)
+      Z = zero_locus(4 * L)
+      @test projective_dual_degree(Z) === nothing
+      key = (defining_bundle(Z), L)
+      @test haskey(PartialFlagVarieties._PROJECTIVE_DUAL_CACHE, key)
+      @test PartialFlagVarieties.cache_info().projective_dual.currentsize >=
+        Base.summarysize(key)
+      @test projective_dual_defect(Z) === nothing
+      @test PartialFlagVarieties.cache_info().projective_dual.hits == 1
+      PartialFlagVarieties.clear_caches!()
+      @test iszero(PartialFlagVarieties.cache_info().projective_dual.currentsize)
     end
 
     @testset "Linear spaces, empty loci, and points" begin

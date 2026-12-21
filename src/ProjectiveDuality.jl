@@ -3,59 +3,55 @@ export projective_dual_degree, projective_dual_codimension, projective_dual_defe
 struct _ProjectiveDualData
   degree::Union{Nothing,BigInt}
   defect::Union{Nothing,Int}
-  section_eulers::Vector{BigInt}
 end
 
+const _EMPTY_DUAL = _ProjectiveDualData(nothing, nothing)
+
+# Key by the defining bundle and the embedding. Keeping the ZeroLocus itself
+# would retain its lazily computed Koszul exterior powers as well.
 const _PROJECTIVE_DUAL_CACHE = LRU{
-  Tuple{Union{PartialFlagVariety,ZeroLocus},CompletelyReducibleBundle},
-  _ProjectiveDualData,
-}(; maxsize=_cache_maxsize(_default_cache_budget(), _DEFAULT_STRUCTURAL_FRAC * 0.05),
-  by=Base.summarysize)
+  NTuple{2,CompletelyReducibleBundle},Tuple{_ProjectiveDualData,Int}
+}(;
+  maxsize=_cache_maxsize(_default_cache_budget(), _DEFAULT_STRUCTURAL_FRAC * 0.05), by=last
+)
 
-# Only compute each section once. Sections beyond the dimension are empty.
-function _linear_section_euler!(eulers, X, L, k::Int)
-  k > dimension(X) && return BigInt(0)
-  E = X isa ZeroLocus ? defining_bundle(X) : zero_bundle(X)
-  while length(eulers) <= k
-    j = length(eulers)
-    push!(eulers, euler_characteristic(zero_locus(E + j * L)))
-  end
-  eulers[k + 1]
-end
-
-function _compute_projective_dual_data(X, L)
+function _compute_projective_dual_data(X, E, L)
   n = dimension(X)
-  eulers = BigInt[euler_characteristic(X)]
+  # A general section of codimension j > n is empty.
+  section_euler(j) = j > n ? BigInt(0) : euler_characteristic(zero_locus(E + j * L))
+  e0, e1 = euler_characteristic(X), section_euler(1)
   for k in 0:n
-    e0 = _linear_section_euler!(eulers, X, L, k)
-    e1 = _linear_section_euler!(eulers, X, L, k + 1)
-    e2 = _linear_section_euler!(eulers, X, L, k + 2)
-    polar_degree = (isodd(n - k) ? -1 : 1) * (e0 - 2 * e1 + e2)
-    polar_degree < 0 && throw(
+    # The class formula uses three consecutive topological Euler characteristics.
+    # The first nonzero polar degree is the dual degree, and its index is the defect.
+    e2 = section_euler(k + 2)
+    a = (-1)^(n - k) * (e0 - 2 * e1 + e2)
+    a < 0 && throw(
       ArgumentError(
-        "A negative polar degree was computed. The source and its general sections must be smooth regular zero loci."
+        "Negative polar degree a[$k] = $a. Check smoothness and regularity of the source and its sections."
       ),
     )
-    iszero(polar_degree) && continue
-    # A linear projective space has all earlier polar degrees zero and a_n=1.
-    # In its own linear span its dual is empty, including a single point.
-    k == n && polar_degree == 1 && return _ProjectiveDualData(nothing, nothing, eulers)
-    return _ProjectiveDualData(polar_degree, k, eulers)
+    # A linear space in its own span has only the last polar degree, equal to one.
+    k == n && isone(a) && return _EMPTY_DUAL
+    !iszero(a) && return _ProjectiveDualData(a, k)
+    e0, e1 = e1, e2
   end
-  # This also covers an empty regular zero locus.
-  _ProjectiveDualData(nothing, nothing, eulers)
+  return _EMPTY_DUAL
 end
 
 function _projective_dual_data(
   X::Union{PartialFlagVariety,ZeroLocus}, L::CompletelyReducibleBundle
 )
-  ambient = X isa ZeroLocus ? ambient_variety(X) : X
-  _check_polarization(ambient, L)
+  E = X isa ZeroLocus ? defining_bundle(X) : zero_bundle(X)
+  _check_polarization(variety(E), L)
   is_ample_line_bundle(L) || throw(ArgumentError("The ambient polarization must be ample."))
-  # Geometric equality ignores the stored polarization, so include L in the key.
-  get!(_PROJECTIVE_DUAL_CACHE, (X, L)) do
-    _compute_projective_dual_data(X, L)
+
+  key = (E, L)
+  data, _ = get!(_PROJECTIVE_DUAL_CACHE, key) do
+    result = _compute_projective_dual_data(X, E, L)
+    # LRUCache sizes only the value. Include both bundles in the byte estimate.
+    result, Base.summarysize((key, result))
   end
+  return data
 end
 
 """
@@ -72,8 +68,8 @@ sections, via the classical class formula and the jet-bundle criterion in
 Tevelev's *Projective Duality and Homogeneous Spaces*, Theorem 7.1 and
 Example 7.5 ([arXiv numbering](https://arxiv.org/abs/math/0112028)).
 Smoothness and regularity are assumed, as for [`zero_locus`](@ref).
-The three dual invariants share a private cache, including the section Euler
-characteristics, and stop at the first nonzero polar degree.
+The computation stops at the first nonzero polar degree.
+The three functions share the cached degree and defect.
 
 All three functions return `nothing` for an empty dual. A linear projective
 space, including a point, is considered in its own linear span and has empty

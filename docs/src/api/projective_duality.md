@@ -21,8 +21,8 @@ julia> projective_dual_defect(X)
 
 The defect is the codimension minus one.
 For a hypersurface dual it is zero.
-All three functions share a private cache and reuse the Euler characteristics
-of the linear sections already computed.
+All three functions reuse the [cached degree and defect](@ref "Cache Configuration")
+for the chosen embedding.
 
 ## Choosing the embedding
 

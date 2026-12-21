@@ -25,8 +25,15 @@ PartialFlagVarieties.clear_caches!
 PartialFlagVarieties.cache_info
 ```
 
-Projective-duality computations share a cache for the chosen embedding,
-the resulting invariants, and the section Euler characteristics used to find them.
-Its key includes the line bundle, so changing a stored polarization selects
-the appropriate computation. It is included in `configure_caches!`,
-`clear_caches!`, and `cache_info().projective_dual`.
+## Projective duality
+
+The three [projective duality](@ref "Projective duality") functions share one
+entry per defining bundle and ambient polarization. An ambient line bundle
+and its recorded restriction select the same entry. Changing the polarization
+selects a different entry.
+
+The cache stores the degree and defect, including the empty-dual result.
+Codimension follows from the defect. The size estimate in
+`cache_info().projective_dual` includes the two bundles in the key.
+The cache keeps neither the zero locus with its Koszul exterior powers
+nor the Euler characteristics of the intermediate sections.
