@@ -739,15 +739,21 @@ function is_restriction_surjective(Z::ZeroLocus, F::CompletelyReducibleBundle)
   )
   codimension(Z) == 0 && return true
 
+  # The cokernel of restriction is the kernel of H¹(X, F ⊗ I_Z) → H¹(X, F).
   ideal_cohomology = _ideal_sheaf_cohomology(Z, F)
   ideal_cohomology[1] == 0 && return true
 
   target_dimension = cohomology(restrict(Z, F))[0]
   target_dimension == 0 && return true
+
+  # A larger target rules out surjectivity even if the kernel dimension is unknown.
   source_dimension = cohomology(F)[0]
   is_determined(target_dimension) && target_dimension.constant > source_dimension &&
     return false
+
+  # The kernel of restriction consists of the sections vanishing on Z.
   image_dimension = source_dimension - ideal_cohomology[0]
+  # The two cohomology computations assign their symbolic parameters independently.
   is_determined(image_dimension) && is_determined(target_dimension) || return missing
   image_dimension == target_dimension
 end
