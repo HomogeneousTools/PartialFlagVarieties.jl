@@ -97,6 +97,7 @@ export tautological_bundles, universal_subbundles
 export hodge_numbers, twisted_hodge_numbers, hochschild_cohomology
 export PolyvectorParallelogram
 export ZeroLocus, ZeroLocusBundle, zero_locus, ambient_variety, defining_bundle, is_sublocus
+export is_complete_intersection
 export restrict
 export codimension, normal_bundle, conormal_bundle
 export koszul_terms

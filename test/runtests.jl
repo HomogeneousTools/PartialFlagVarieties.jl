@@ -2466,6 +2466,23 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test euler_characteristic(Z_q) == 4                       # χ_top
   end
 
+  @testset "ZeroLocus: complete intersections" begin
+    P = projective_space(5)
+    @test is_complete_intersection(zero_locus(zero_bundle(P)))
+    @test is_complete_intersection(zero_locus(line_bundle(P, 1)))
+    @test is_complete_intersection(zero_locus(2 * line_bundle(P, 2)))
+    @test !is_complete_intersection(zero_locus(universal_quotient_bundle(P)))
+
+    G = Gr(2, 5)
+    @test is_complete_intersection(zero_locus(line_bundle(G, 1) + line_bundle(G, 2)))
+    @test !is_complete_intersection(
+      zero_locus(line_bundle(G, 1) + dual(universal_subbundle(G)))
+    )
+
+    X = product(projective_space(1), projective_space(2))
+    @test is_complete_intersection(zero_locus(line_bundle(X, [0, 1])))
+  end
+
   @testset "ZeroLocus: CY detection" begin
     X = projective_space(4)
     @test is_calabi_yau(zero_locus(line_bundle(X, 5))) == true   # det = anticanonical
