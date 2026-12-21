@@ -4,9 +4,9 @@
 #  A ZeroLocusBundle is represented by the terms of a bounded ambient
 #  presentation. Its implicit differential makes the presentation exact away
 #  from degree zero, where its cohomology is the represented bundle. These
-#  presentations are closed under direct sums, tensor products and duals. In
-#  characteristic zero, derived exterior and symmetric powers are computed in
-#  the graded symmetric monoidal category of complexes.
+#  presentations are closed under direct sums, tensor products and duals.
+#  Derived exterior and symmetric powers are computed in the graded symmetric
+#  monoidal category of complexes.
 # ═══════════════════════════════════════════════════════════════════════════════
 
 export ZeroLocusBundle, restrict
@@ -639,6 +639,9 @@ end
     cohomology(F::ZeroLocusBundle) -> Cohomology{AffineExpr}
 
 Compute dimension-valued sheaf cohomology from the ambient presentation.
+For a smooth complete intersection in projective space, the tangent bundle
+cohomology is given by the row of polyvector degree one in
+[`hochschild_cohomology`](@ref).
 Entries are exact integers where exactness and the available geometric
 constraints determine them, and symbolic affine expressions otherwise.
 
@@ -650,8 +653,9 @@ function cohomology(F::ZeroLocusBundle)
   d = dimension(Z)
   is_tangent = F == tangent_bundle(Z)
 
-  if is_tangent && n_factors(Z) >= 2
-    tangent_row = AffineExpr[hochschild_cohomology(Z)[1, q] for q in 0:d]
+  if is_tangent && (n_factors(Z) >= 2 || _is_projective_complete_intersection(Z))
+    V = hochschild_cohomology(Z)
+    tangent_row = AffineExpr[V[1, q] for q in 0:d]
     all(is_determined, tangent_row) && return Cohomology{AffineExpr}(tangent_row, d)
   end
 

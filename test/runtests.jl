@@ -1772,6 +1772,56 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test H0[3, 3] == 1
   end
 
+  @testset "Twisted Hodge numbers of complete intersections" begin
+    # Two quadrics in ℙ⁵. Reference values from Belmans and Glas,
+    # twisted-hodge-ci (doi:10.5281/zenodo.7006756).
+    P = projective_space(5)
+    Z = zero_locus(2 * line_bundle(P, 2))
+    expected = [
+      19 0 0 0
+      15 0 0 0
+      0 3 0 0
+      1 0 0 0
+    ]
+    for L in (2, [2], line_bundle(P, 2))
+      H = twisted_hodge_numbers(Z, L)
+      @test axes(H) == (0:3, 0:3)
+      @test eltype(H) == AffineExpr
+      @test parent(H) == expected
+    end
+    @test parent(twisted_hodge_numbers(Z, -2)) == reverse(expected; dims=(1, 2))
+    @test parent(twisted_hodge_numbers(Z, 0)) == [1 0 0 0; 0 1 2 0; 0 2 1 0; 0 0 0 1]
+
+    # The middle entry of a K3 surface already includes its diagonal class.
+    P = projective_space(4)
+    S = zero_locus(line_bundle(P, 2) + line_bundle(P, 3))
+    @test twisted_hodge_numbers(S, 0)[1, 1] == 20
+    @test twisted_hodge_numbers(S, 0) == hodge_numbers(S)
+
+    # Removing a linear equation gives a quadric surface.
+    Q = zero_locus(line_bundle(P, 1) + line_bundle(P, 2))
+    @test twisted_hodge_numbers(Q, 2)[1, 0] == 6
+    @test twisted_hodge_numbers(Q, 2)[1, 1] == 0
+    X = zero_locus(zero_bundle(P))
+    @test twisted_hodge_numbers(X, 3) == twisted_hodge_numbers(P, 3)
+    @test twisted_hodge_numbers(X, 10^6)[0, 0] == binomial(big(10^6 + 4), 4)
+
+    # On a plane quartic the canonical twist is positive.
+    P = projective_space(2)
+    C = zero_locus(line_bundle(P, 4))
+    @test parent(twisted_hodge_numbers(C, 1)) == [3 1; 6 0]
+    points = zero_locus(line_bundle(P, 2) + line_bundle(P, 3))
+    for j in (-1, 0, 1)
+      @test twisted_hodge_numbers(points, j)[0, 0] == 6
+    end
+
+    # A higher-rank summand or a nowhere-vanishing section requires the
+    # general zero-locus computation, even when the ambient space is ℙ².
+    point = zero_locus(universal_quotient_bundle(P))
+    @test twisted_hodge_numbers(point, 0)[0, 0] == 1
+    @test twisted_hodge_numbers(zero_locus(structure_sheaf(P)), 0)[0, 0] == 0
+  end
+
   @testset "print_hodge_diamond" begin
     # P^1: diamond is three rows (1 / 0 0 / 1); apex and base each carry a single "1".
     out1 = sprint(print_hodge_diamond, hodge_numbers(projective_space(1)))
@@ -2414,6 +2464,23 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     Z_q = zero_locus(line_bundle(X3, 2))                       # quadric surface ≅ P¹×P¹
     @test euler_characteristic(structure_sheaf(Z_q)) == 1      # χ(O_Z)
     @test euler_characteristic(Z_q) == 4                       # χ_top
+  end
+
+  @testset "ZeroLocus: complete intersections" begin
+    P = projective_space(5)
+    @test is_complete_intersection(zero_locus(zero_bundle(P)))
+    @test is_complete_intersection(zero_locus(line_bundle(P, 1)))
+    @test is_complete_intersection(zero_locus(2 * line_bundle(P, 2)))
+    @test !is_complete_intersection(zero_locus(universal_quotient_bundle(P)))
+
+    G = Gr(2, 5)
+    @test is_complete_intersection(zero_locus(line_bundle(G, 1) + line_bundle(G, 2)))
+    @test !is_complete_intersection(
+      zero_locus(line_bundle(G, 1) + dual(universal_subbundle(G)))
+    )
+
+    X = product(projective_space(1), projective_space(2))
+    @test is_complete_intersection(zero_locus(line_bundle(X, [0, 1])))
   end
 
   @testset "ZeroLocus: CY detection" begin
@@ -3148,6 +3215,15 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   # ═══════════════════════════════════════════════════════════════════════════
 
   @testset "ZeroLocus: Hochschild cohomology" begin
+    # The anticanonical twist on the intersection of two quadrics is 2.
+    let P = projective_space(5), Z = zero_locus(2 * line_bundle(P, 2))
+      V = hochschild_cohomology(Z)
+      H = twisted_hodge_numbers(Z, 2)
+      @test all(is_determined, V.data)
+      @test all(V[p, q] == H[3 - p, q] for p in 0:3, q in 0:3)
+      @test V[1, 1] == 3
+    end
+
     # Cubic surface (dim=2): degree 3 in ℙ³
     let X = projective_space(3), Z = zero_locus(line_bundle(X, 3))
       P = hochschild_cohomology(Z)
@@ -3334,12 +3410,14 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       @test [H[i] for i in 0:2] == AffineExpr.([0, 20, 0])
     end
 
-    # Cubic threefold: h⁰ - h¹ is pinned by χ even though the pair is open.
-    let Z = zero_locus(line_bundle(projective_space(4), 3))
+    # The normal sequence alone leaves h⁰ and h¹ undetermined.
+    P = projective_space(4)
+    for (a, expected) in ((2, [10, 0, 0, 0]), (3, [0, 10, 0, 0]))
+      Z = zero_locus(line_bundle(P, a))
       H = cohomology(tangent_bundle(Z))
-      alt = PartialFlagVarieties._alternating_sum(H.entries)
-      @test alt == AffineExpr(euler_characteristic(tangent_bundle(Z)))
-      @test is_zero_expr(H[2]) && is_zero_expr(H[3])
+      @test H.entries == AffineExpr.(expected)
+      @test PartialFlagVarieties._alternating_sum(H.entries) ==
+        euler_characteristic(tangent_bundle(Z))
     end
   end
 

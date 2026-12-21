@@ -346,7 +346,9 @@ end
 
 Compute the Hodge diamond ``\\mathrm{h}^{p,q}(Z)`` for ``p, q = 0, \\ldots, \\dim Z``.
 
-For each row ``p \\le \\lfloor d/2 \\rfloor`` the conormal resolution of
+For complete intersections of hypersurfaces in projective space,
+Flenner's formulas give the full diamond.
+Otherwise, for each row ``p \\le \\lfloor d/2 \\rfloor`` the conormal resolution of
 ``\\Omega^p_Z`` is restricted to ``Z`` through the Koszul resolution and the
 long exact sequences are solved symbolically (see [`GradedConormal`](@ref)
 and [`FilteredConormal`](@ref)).
@@ -395,6 +397,10 @@ julia> h[2, 1]
 ```
 """
 function hodge_numbers(Z::ZeroLocus)
+  if _is_projective_complete_intersection(Z)
+    return _complete_intersection_hodge(Z, 0)
+  end
+
   # A product Z = Z_1 × ⋯ × Z_k has Hodge diamond the Künneth convolution of the
   # factors', which pins entries the monolithic solver below leaves symbolic.
   if n_factors(Z) >= 2
@@ -959,9 +965,13 @@ Compute the twisted Hodge numbers ``\\mathrm{h}^q(Z, \\Omega^p_Z \\otimes \\math
 for the zero locus ``Z = Z(s) \\subset X = \\mathrm{G}/\\mathrm{P}`` and a line bundle ``\\mathcal{L}``
 on ``X``.
 
-Uses the conormal sequence to decompose ``\\Omega^p_Z`` into restrictions
-from the ambient variety, computes each piece via the Koszul resolution,
-and chains the results symbolically.
+For smooth complete intersections in projective space, all entries are
+determined by [Flenner's formulas](https://doi.org/10.1515/crll.1981.328.128)
+(1981, Sections 8.8–8.11).
+
+Otherwise the conormal sequence decomposes ``\\Omega^p_Z`` into restrictions
+from the ambient variety. The Koszul resolution computes each piece,
+and the long exact sequences combine the results symbolically.
 
 Returns a ``(d+1) \\times (d+1)`` matrix of `AffineExpr` entries where
 ``d = \\dim Z`` and entry ``[p, q] = \\mathrm{h}^q(Z, \\Omega^p_Z \\otimes \\mathcal{L}|_Z)``.
@@ -991,6 +1001,10 @@ julia> M[3, 0]
 function twisted_hodge_numbers(
   Z::ZeroLocus, L::CompletelyReducibleBundle
 )
+  if _is_projective_complete_intersection(Z) && variety(L) == ambient_variety(Z) &&
+    rank(L) == 1
+    return _complete_intersection_hodge(Z, only(picard_degrees(L)))
+  end
   M = _twisted_hodge_symbolic(Z, L, Ref(0))
   OffsetMatrix(_renumber_variables!(M), -1, -1)
 end
@@ -1020,6 +1034,13 @@ julia> M[0, 0]
 
 julia> M[1, 1]
 1
+
+julia> P = projective_space(5);
+
+julia> Z = zero_locus(2 * line_bundle(P, 2));
+
+julia> twisted_hodge_numbers(Z, 2)[2, 1]
+3
 ```
 """
 function twisted_hodge_numbers(Z::ZeroLocus, j::Integer)
@@ -1052,6 +1073,9 @@ Uses the identity ``\\mathrm{H}^q(Z, \\bigwedge\\nolimits^p \\mathrm{T}_Z) = \\m
 to twisted Hodge numbers with the anticanonical twist
 ``L = \\omega_X^\\vee \\otimes \\det(\\mathcal{E})^\\vee`` lifted to the ambient variety.
 
+For complete intersections of hypersurfaces in projective space,
+[`twisted_hodge_numbers`](@ref) determines every entry.
+
 Akizuki–Nakano vanishing (``\\mathrm{h}^q(\\bigwedge\\nolimits^p \\mathrm{T}_Z) = 0`` for ``q > p``) is
 applied when ``\\omega_Z^\\vee`` is *confirmed* ample from the ambient ``\\mathrm{G}/\\mathrm{P}``
 (i.e. all Picard-coordinate differences are strictly positive).  When some
@@ -1083,6 +1107,12 @@ julia> P[3, 0]
 ```
 """
 function hochschild_cohomology(Z::ZeroLocus)
+  if _is_projective_complete_intersection(Z)
+    # ∧ᵖT_Z = Ω^{d-p}_Z ⊗ ω_Z^∨, so reverse the rows of the exact table.
+    M = _complete_intersection_hodge(Z, fano_index(Z))
+    return PolyvectorParallelogram(reverse(parent(M); dims=1), dimension(Z))
+  end
+
   # T_{A×B} = T_A ⊞ T_B, so the polyvector parallelogram of a product is the
   # Künneth convolution of the factors' — pinning otherwise-symbolic entries.
   if n_factors(Z) >= 2
