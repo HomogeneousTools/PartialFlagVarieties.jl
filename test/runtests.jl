@@ -2932,6 +2932,16 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test is_exceptional_pair(structure_sheaf(X), line_bundle(X, 1), Z)
   end
 
+  @testset "Undetermined exceptional pair on a zero locus" begin
+    X = product(projective_space(1), projective_space(1))
+    Z = zero_locus(line_bundle(X, [1, 1]))
+    E = line_bundle(X, [-2, 1])
+    @test isnothing(is_acyclic(restrict(Z, E)))
+    @test_logs (:warn, r"Cohomology underdetermined") begin
+      @test is_exceptional_pair(E, structure_sheaf(X), Z) === false
+    end
+  end
+
   @testset "Exceptional sequence on zero locus: Fano lines on Q₁∩Q₂, g=3" begin
     # Conjecture: F₁(Q₁∩Q₂) for g=3 has (g-1)(2g-5) = 2 exceptional objects
     # F = Z((Sym²U^∨)^⊕2) on Gr(2,8)

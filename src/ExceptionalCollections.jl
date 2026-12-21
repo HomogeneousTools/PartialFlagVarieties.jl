@@ -91,8 +91,7 @@ true
 """
 function is_exceptional_pair(E::CompletelyReducibleBundle, F::CompletelyReducibleBundle)
   # Ext^i(F, E) = H^i(F^∨ ⊗ E)
-  FvE = dual(F) ⊗ E
-  return iszero(cohomology(FvE))
+  return is_acyclic(dual(F) ⊗ E)
 end
 
 """
@@ -622,6 +621,9 @@ end
 
 Check whether ``(\\mathcal{E}|_Z, \\mathcal{F}|_Z)`` is an exceptional pair on the zero locus ``Z``:
 ``\\operatorname{RHom}(\\mathcal{F}|_Z, \\mathcal{E}|_Z) = 0``.
+
+If [`is_acyclic`](@ref) cannot decide vanishing, this Boolean predicate
+warns and returns `false`.
 """
 function is_exceptional_pair(
   E::CompletelyReducibleBundle,
@@ -629,10 +631,9 @@ function is_exceptional_pair(
   Z::ZeroLocus,
 )
   # Ext^i(F|_Z, E|_Z) = H^i(Z, (F^∨ ⊗ E)|_Z)
-  hom_bundle = dual(F) ⊗ E
-  H = cohomology(restrict(Z, hom_bundle))
-  is_determined(H) || @warn "Cohomology underdetermined for exceptional pair"
-  all(H[i] == 0 for i in 0:dimension(Z))
+  result = is_acyclic(restrict(Z, dual(F) ⊗ E))
+  isnothing(result) && @warn "Cohomology underdetermined for exceptional pair"
+  return result === true
 end
 
 """
