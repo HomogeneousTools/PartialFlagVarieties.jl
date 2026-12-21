@@ -214,8 +214,9 @@ Suppose that ``Z \subset \mathbb{P}^N`` is a smooth complete intersection
 of multidegree ``(a_1,\ldots,a_c)`` and dimension ``d=N-c``.
 [Flenner (1981), Sections 8.8–8.11](https://doi.org/10.1515/crll.1981.328.128)
 determines every ``\mathrm{h}^q(Z,\Omega_Z^p(j))`` from the multidegree.
-The package recognises this presentation when the defining bundle on projective
-space is a direct sum of positive line bundles.
+[`is_complete_intersection`](@ref) checks whether the defining bundle splits
+as a sum of line bundles. Flenner's formulas apply when the ambient variety
+is projective space and all summands have positive degree.
 
 For ``j \geq 0`` and ``0 < p < d``, only global sections and the group
 in degree ``q=d-p`` can contribute, apart from the diagonal class in the

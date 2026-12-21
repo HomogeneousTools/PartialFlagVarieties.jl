@@ -653,7 +653,7 @@ function cohomology(F::ZeroLocusBundle)
   d = dimension(Z)
   is_tangent = F == tangent_bundle(Z)
 
-  if is_tangent && (n_factors(Z) >= 2 || !isnothing(_complete_intersection_degrees(Z)))
+  if is_tangent && (n_factors(Z) >= 2 || _is_projective_complete_intersection(Z))
     V = hochschild_cohomology(Z)
     tangent_row = AffineExpr[V[1, q] for q in 0:d]
     all(is_determined, tangent_row) && return Cohomology{AffineExpr}(tangent_row, d)
