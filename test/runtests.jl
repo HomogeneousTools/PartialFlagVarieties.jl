@@ -3479,6 +3479,33 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test is_zero_expr(a[3])
   end
 
+  @testset "Infinitesimal rigidity" begin
+    P = projective_space(4)
+    @test is_rigid(P) === true
+    @test is_rigid(zero_locus(zero_bundle(P))) === true
+    @test is_rigid(zero_locus(4 * line_bundle(P, 1))) === true
+    @test is_rigid(zero_locus(line_bundle(P, 1))) === true
+    @test is_rigid(zero_locus(line_bundle(P, 2))) === true
+    @test is_rigid(zero_locus(line_bundle(P, 3))) === false  # h¹(T) = 10
+    @test is_rigid(zero_locus(line_bundle(P, 5))) === false  # h¹(T) = 101
+
+    P = projective_space(5)
+    @test is_rigid(zero_locus(2 * line_bundle(P, 2))) === false  # h¹(T) = 3
+
+    # For this genus-four curve the solver only gives h¹(T) − h⁰(T) = 9.
+    X = product(projective_space(1), projective_space(1))
+    @test is_rigid(zero_locus(line_bundle(X, [3, 3]))) === false
+
+    # Frassineti–Manivel, "Spinorial Fano manifolds", arXiv:2605.28712,
+    # Propositions 18 and 19 (up to exchanging the half-spinors).
+    # Theorem A proves local rigidity in both cases. Here the cohomology
+    # computation is inconclusive.
+    Y = OGr(3, 10)
+    Sp, Sm = spinor_bundle(Y, :plus), spinor_bundle(Y, :minus)
+    @test is_rigid(zero_locus(Sp + Sp)) === missing
+    @test is_rigid(zero_locus(Sp + Sm)) === missing
+  end
+
   @testset "ZeroLocus: tangent-bundle cohomology" begin
     # Quintic threefold: h¹(T) = 101 deformations, h²(T) = h¹(Ω¹) = 1.
     let Z = zero_locus(line_bundle(projective_space(4), 5))

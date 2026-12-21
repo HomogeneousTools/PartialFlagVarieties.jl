@@ -221,6 +221,7 @@ is_complete_intersection
 is_calabi_yau
 is_strict_calabi_yau
 is_strongly_fano
+is_rigid
 ```
 
 ## Internals
