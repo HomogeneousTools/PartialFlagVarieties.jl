@@ -170,6 +170,7 @@ fano_index(::ZeroLocus)
 ## Classification predicates
 
 ```@docs
+is_complete_intersection
 is_calabi_yau
 is_strict_calabi_yau
 is_strongly_fano

@@ -2,20 +2,15 @@
 # Flenner, Divisorenklassengruppen quasihomogener Singularitäten (1981),
 # §§8.8–8.11, with all weights equal to one.
 
-# Return the multidegree after eliminating linear equations, or nothing if
-# this presentation is not a complete intersection in projective space.
-function _complete_intersection_degrees(Z::ZeroLocus)
-  X = ambient_variety(Z)
-  is_projective_space(X) || return nothing
-  m = only(marked_nodes(X))
-  degrees = Int[]
-  for c in components(defining_bundle(Z))
-    degree(c) == 1 || return nothing
-    a = coefficients(p_dominant_weight(c))[m]
-    a > 0 || return nothing
-    a > 1 && push!(degrees, a)
-  end
-  return degrees
+function _hypersurface_degrees(Z::ZeroLocus)
+  m = only(marked_nodes(ambient_variety(Z)))
+  return (coefficients(p_dominant_weight(c))[m] for c in components(defining_bundle(Z)))
+end
+
+function _is_projective_complete_intersection(Z::ZeroLocus)
+  return is_projective_space(ambient_variety(Z)) &&
+         is_complete_intersection(Z) &&
+         all(>(0), _hypersurface_degrees(Z))
 end
 
 # The coefficient of z^p in
@@ -48,7 +43,11 @@ function _flenner_coefficients(N::Int, degrees::Vector{Int}, d::Int)
   return rows
 end
 
-function _complete_intersection_hodge(d::Int, degrees::Vector{Int}, twist::Int)
+function _complete_intersection_hodge(Z::ZeroLocus, twist::Int)
+  d = dimension(Z)
+  # Eliminate linear equations by passing to their common linear subspace.
+  degrees = Int[a for a in _hypersurface_degrees(Z) if a > 1]
+
   # Every line bundle on a finite smooth intersection has degree(Z) sections.
   d == 0 && return fill(AffineExpr(prod(degrees; init=big(1))), 1, 1)
 
