@@ -723,11 +723,10 @@ end
 function is_rigid(Z::ZeroLocus)
   (dimension(Z) == 0 || codimension(Z) == 0) && return true
   H = cohomology(tangent_bundle(Z))
-  h1 = H[1]
-  is_determined(h1) && return h1 == 0
+  is_determined(H[1]) && return H[1] == 0
 
   # Both h⁰(T) and every free cohomology parameter are nonnegative.
-  for lower_bound in (h1, h1 - H[0])
+  for lower_bound in (H[1], H[1] - H[0])
     lower_bound.constant > 0 && all(>=(0), values(lower_bound.coeffs)) && return false
   end
   return nothing
