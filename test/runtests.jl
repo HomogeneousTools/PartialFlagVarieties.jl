@@ -896,8 +896,10 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     H = cohomology(F)
     @test !is_determined(H)
     @test !iszero(H)
-    @test isnothing(is_acyclic(H))
-    @test isnothing(is_acyclic(F))
+    @test is_acyclic(H) === missing
+    @test is_acyclic(F) === missing
+    @test all(is_acyclic, (L, F)) === missing
+    @test all(is_acyclic, (F, B)) === false
 
     # The ranks cancel in χ even though neither dimension is known.
     for G in (FilteredBundle(X, [A, 2 * B]), FilteredBundle(X, [2 * A, B]))
@@ -908,7 +910,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # A positive lower bound can rule out acyclicity even when χ = 0.
     x = symbolic_variable(0)
     @test is_acyclic(Cohomology([1 + x, 1 + x], 1)) === false
-    @test isnothing(is_acyclic(Cohomology([x, x], 1)))
+    @test is_acyclic(Cohomology([x, x], 1)) === missing
 
     Z = zero_locus(line_bundle(projective_space(2), 1))
     @test is_acyclic(line_bundle(Z, -1))
@@ -2938,9 +2940,9 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     G = Gr(2, 5)
     Z = zero_locus(line_bundle(G, 1) + line_bundle(G, 2))
     E = symmetric_power(dual(universal_subbundle(G)), 2)
-    @test is_exceptional(E, Z) === nothing
-    @test is_exceptional_sequence([E], Z) === nothing
-    @test is_strong_exceptional_sequence([E], Z) === nothing
+    @test is_exceptional(E, Z) === missing
+    @test is_exceptional_sequence([E], Z) === missing
+    @test is_strong_exceptional_sequence([E], Z) === missing
     @test is_exceptional_pair(E, E, Z) === false
     @test is_exceptional_sequence([E, E], Z) === false
     @test is_exceptional(2 * structure_sheaf(G), Z) === false
@@ -2952,10 +2954,10 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     E = line_bundle(X, [-2, 1])
     F = structure_sheaf(X)
     @test_logs begin
-      @test is_exceptional_pair(E, F, Z) === nothing
-      @test is_strong_exceptional_pair(E, F, Z) === nothing
-      @test is_exceptional_sequence([E, F], Z) === nothing
-      @test is_strong_exceptional_sequence([E, F], Z) === nothing
+      @test is_exceptional_pair(E, F, Z) === missing
+      @test is_strong_exceptional_pair(E, F, Z) === missing
+      @test is_exceptional_sequence([E, F], Z) === missing
+      @test is_strong_exceptional_sequence([E, F], Z) === missing
     end
     # A later repeated object rules out both sequences.
     @test is_exceptional_sequence([E, F, F], Z) === false
@@ -2966,15 +2968,15 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     Z = zero_locus(line_bundle(X, [1, 3]))
     E = line_bundle(X, [-1, 2])
     @test is_exceptional_pair(E, F, Z) === true
-    @test is_strong_exceptional_pair(E, F, Z) === nothing
-    @test is_strong_exceptional_sequence([E, F], Z) === nothing
+    @test is_strong_exceptional_pair(E, F, Z) === missing
+    @test is_strong_exceptional_sequence([E, F], Z) === missing
     @test is_exceptional_sequence([E, F], Z) === true
 
     # A nonzero forward Ext¹ rules out strong exceptionality even when
     # the reverse Ext groups are undetermined.
     Z = zero_locus(line_bundle(X, [3, 3]))
     E = line_bundle(X, [3, -2])
-    @test is_exceptional_pair(E, F, Z) === nothing
+    @test is_exceptional_pair(E, F, Z) === missing
     @test is_strong_exceptional_pair(E, F, Z) === false
     @test is_exceptional(F, Z) === false
   end

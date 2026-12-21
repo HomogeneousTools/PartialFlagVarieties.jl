@@ -106,7 +106,7 @@ function _matches_cohomology(entries::AbstractVector{AffineExpr}, h0::Int)
   # Unknown ranks can cancel in the alternating sum.
   χ = _alternating_sum(entries)
   is_determined(χ) && χ != h0 && return false
-  return nothing
+  return missing
 end
 
 _determined_bigints(entries::Vector{AffineExpr}) = BigInt[e.constant for e in entries]

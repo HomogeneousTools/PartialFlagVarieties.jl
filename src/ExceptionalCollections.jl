@@ -28,7 +28,7 @@ export schur_functor, kapranov_bundles_grassmannian
 const _SEQUENCE_STATUS_CACHE = let b = _default_cache_budget()
   LRU{
     Tuple{Vector{CompletelyReducibleBundle},CompletelyReducibleBundle},
-    NTuple{2,Union{Bool,Nothing}},
+    NTuple{2,Union{Bool,Missing}},
   }(;
     maxsize=_cache_maxsize(b, _DEFAULT_STRUCTURAL_FRAC * 0.1),
     by=Base.summarysize,
@@ -602,13 +602,13 @@ end
 # ═══════════════════════════════════════════════════════════════════════════════
 
 """
-    is_exceptional(E::CompletelyReducibleBundle, Z::ZeroLocus) -> Union{Bool,Nothing}
+    is_exceptional(E::CompletelyReducibleBundle, Z::ZeroLocus) -> Union{Bool,Missing}
 
 Check whether the restriction ``\\mathcal{E}|_Z`` is an exceptional object on the
 zero locus ``Z``.
 
 Return `true` if the self-Ext groups have dimensions ``(1,0,\\ldots,0)``,
-`false` if these dimensions are ruled out, and `nothing` if the Koszul
+`false` if these dimensions are ruled out, and `missing` if the Koszul
 computation is inconclusive.
 """
 function is_exceptional(E::CompletelyReducibleBundle, Z::ZeroLocus)
@@ -618,12 +618,12 @@ end
 
 """
     is_exceptional_pair(E::CompletelyReducibleBundle, F::CompletelyReducibleBundle,
-                        Z::ZeroLocus) -> Union{Bool,Nothing}
+                        Z::ZeroLocus) -> Union{Bool,Missing}
 
 Check whether ``(\\mathcal{E}|_Z, \\mathcal{F}|_Z)`` is an exceptional pair on the zero locus ``Z``:
 ``\\operatorname{RHom}(\\mathcal{F}|_Z, \\mathcal{E}|_Z) = 0``.
 
-Return `nothing` if [`is_acyclic`](@ref) cannot decide vanishing.
+Return `missing` if [`is_acyclic`](@ref) cannot decide vanishing.
 """
 function is_exceptional_pair(
   E::CompletelyReducibleBundle,
@@ -634,27 +634,15 @@ function is_exceptional_pair(
   return is_acyclic(restrict(Z, dual(F) ⊗ E))
 end
 
-# Base.all supports missing and throws on nothing. Our predicates use nothing
-# for an undecided test, so keep looking for a definitive false.
-function _all_true(results; init=true)
-  init === false && return false
-  status = init
-  for result in results
-    result === false && return false
-    isnothing(result) && (status = nothing)
-  end
-  return status
-end
-
 """
     is_strong_exceptional_pair(E::CompletelyReducibleBundle, F::CompletelyReducibleBundle,
-                                Z::ZeroLocus) -> Union{Bool,Nothing}
+                                Z::ZeroLocus) -> Union{Bool,Missing}
 
 Check whether ``(\\mathcal{E}|_Z, \\mathcal{F}|_Z)`` is a strong exceptional pair on ``Z``:
 ``\\operatorname{RHom}(\\mathcal{F}|_Z, \\mathcal{E}|_Z) = 0`` and
 ``\\operatorname{Ext}^{>0}(\\mathcal{E}|_Z, \\mathcal{F}|_Z) = 0``.
 
-Return `false` if either condition fails and `nothing` if neither fails
+Return `false` if either condition fails and `missing` if neither fails
 but at least one is undecided.
 """
 function is_strong_exceptional_pair(
@@ -664,7 +652,7 @@ function is_strong_exceptional_pair(
 )
   pair = is_exceptional_pair(E, F, Z)
   pair === false && return false
-  return _all_true((pair, _has_no_positive_exts(E, F, Z)))
+  return pair & _has_no_positive_exts(E, F, Z)
 end
 
 function _has_no_positive_exts(
@@ -695,20 +683,24 @@ function _exceptional_sequence_status_uncached(
   Es::Vector{<:CompletelyReducibleBundle},
   Z::ZeroLocus,
 )
+  objects = all(is_exceptional(E, Z) for E in Es)
+  objects === false && return (false, false)
+
   pairs = ((Es[i], Es[j]) for i in eachindex(Es) for j in (i + 1):length(Es))
-  objects = _all_true(is_exceptional(E, Z) for E in Es)
-  exceptional = _all_true((is_exceptional_pair(E, F, Z) for (E, F) in pairs); init=objects)
-  strong = _all_true((_has_no_positive_exts(E, F, Z) for (E, F) in pairs); init=exceptional)
+  exceptional = objects & all(is_exceptional_pair(E, F, Z) for (E, F) in pairs)
+  exceptional === false && return (false, false)
+
+  strong = exceptional & all(_has_no_positive_exts(E, F, Z) for (E, F) in pairs)
   return (exceptional, strong)
 end
 
 """
     is_exceptional_sequence(Es::Vector{<:CompletelyReducibleBundle},
-                            Z::ZeroLocus) -> Union{Bool,Nothing}
+                            Z::ZeroLocus) -> Union{Bool,Missing}
 
 Check whether the restrictions ``\\mathcal{E}_i|_Z`` form an exceptional sequence on ``Z``.
 If any object or pair fails its test, return `false`. Otherwise return
-`true` if all tests succeed and `nothing` if any is undecided.
+`true` if all tests succeed and `missing` if any is undecided.
 """
 function is_exceptional_sequence(
   Es::Vector{<:CompletelyReducibleBundle},
@@ -719,11 +711,11 @@ end
 
 """
     is_strong_exceptional_sequence(Es::Vector{<:CompletelyReducibleBundle},
-                                    Z::ZeroLocus) -> Union{Bool,Nothing}
+                                    Z::ZeroLocus) -> Union{Bool,Missing}
 
 Check whether the restrictions ``\\mathcal{E}_i|_Z`` form a strong exceptional sequence on ``Z``.
 Return `false` if exceptionality fails or a higher forward Ext group is
-provably nonzero. Return `nothing` if the remaining checks are inconclusive.
+provably nonzero. Return `missing` if the remaining checks are inconclusive.
 """
 function is_strong_exceptional_sequence(
   Es::Vector{<:CompletelyReducibleBundle},

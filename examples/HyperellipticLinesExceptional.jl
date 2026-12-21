@@ -104,7 +104,7 @@ end
 # ═══════════════════════════════════════════════════════════════════════════════
 
 verdict(result::Bool) = result ? "✓" : "✗"
-verdict(::Nothing) = "undecided"
+verdict(::Missing) = "undecided"
 
 function check_conjecture(g::Int)
   println("─" ^ 70)

@@ -415,12 +415,12 @@ Base.iszero(H::Cohomology{BigInt}) = all(iszero, H.entries)
 Base.iszero(H::Cohomology{<:WeylCharacter}) = all(χ -> isempty(χ.terms), H.entries)
 
 """
-    is_acyclic(E::Bundle; kwargs...) -> Union{Bool,Nothing}
-    is_acyclic(H::Cohomology) -> Union{Bool,Nothing}
+    is_acyclic(E::Bundle; kwargs...) -> Union{Bool,Missing}
+    is_acyclic(H::Cohomology) -> Union{Bool,Missing}
 
 Check whether all cohomology groups of `E` vanish, including degree zero.
 Return `true` if they all vanish, `false` if at least one is provably nonzero,
-and `nothing` if the computation is inconclusive. A positive lower bound for
+and `missing` if the computation is inconclusive. A positive lower bound for
 one dimension or a nonzero Euler characteristic suffices to rule out
 acyclicity even when some dimensions remain symbolic.
 
@@ -441,8 +441,8 @@ false
 
 julia> F = FilteredBundle(X, [line_bundle(X, -2), structure_sheaf(X)]);
 
-julia> isnothing(is_acyclic(F))
-true
+julia> is_acyclic(F)
+missing
 ```
 """
 is_acyclic(E::Bundle; kwargs...) = is_acyclic(cohomology(E; kwargs...))

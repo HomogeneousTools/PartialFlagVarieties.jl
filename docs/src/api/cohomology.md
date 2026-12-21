@@ -46,7 +46,7 @@ For symbolic cohomology, `iszero(H)` tests whether every entry is identically
 zero. [`is_acyclic(H)`](@ref) distinguishes nonvanishing from uncertainty.
 For instance, if the only possible nonzero dimensions are
 ``(1 - x, 1 - x)`` with an unknown connecting rank ``x``, both groups could
-vanish and the result is `nothing`. For ``(2 - x, 1 - x)`` in degrees zero
+vanish and the result is `missing`. For ``(2 - x, 1 - x)`` in degrees zero
 and one, the Euler characteristic is one, so the result is `false`.
 
 ```@docs

@@ -28,7 +28,7 @@ via the Koszul resolution.
 
 The ambient tests return `Bool`. On a zero locus, the tests return `true`
 if all required conditions hold, `false` if any condition provably fails,
-and `nothing` if the computation is inconclusive. An undecided pair does
+and `missing` if the computation is inconclusive. An undecided pair does
 not prevent a later pair from ruling out the sequence.
 
 For example, let ``Z \subset \mathbb{P}^1 \times \mathbb{P}^1`` be a smooth curve
@@ -41,7 +41,7 @@ The restricted pair is therefore the strong exceptional pair
 ``(\mathcal{O}_{\mathbb{P}^1}(-1), \mathcal{O}_{\mathbb{P}^1})``.
 The reverse Ext groups vanish and the forward Ext groups have dimensions
 ``(2,0)``. The Koszul computation gives ``(2+x,x)`` in the forward direction
-and cannot deduce that ``x=0``, so the strong exceptionality test returns `nothing`.
+and cannot deduce that ``x=0``, so the strong exceptionality test returns `missing`.
 
 ```jldoctest
 julia> using PartialFlagVarieties
@@ -59,8 +59,8 @@ julia> F = structure_sheaf(X);
 julia> is_exceptional_sequence([E, F], Z)
 true
 
-julia> isnothing(is_strong_exceptional_sequence([E, F], Z))
-true
+julia> is_strong_exceptional_sequence([E, F], Z)
+missing
 
 julia> is_strong_exceptional_sequence([line_bundle(P, -1), structure_sheaf(P)])
 true
