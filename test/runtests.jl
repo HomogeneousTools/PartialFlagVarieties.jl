@@ -3535,6 +3535,11 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   # ═══════════════════════════════════════════════════════════════════════════
 
   @testset "SpectralSequence" begin
+    # A possible d₂ raises the total degree by one and q by two.
+    @test does_E1_degenerate(SpectralSequence(Dict((0, 0) => 1, (-1, 2) => 1))) === missing
+    @test does_E1_degenerate(SpectralSequence(Dict((0, 0) => 1, (-1, 2) => 0))) === true
+    @test does_E1_degenerate(SpectralSequence(Dict((0, 0) => 1, (1, 0) => 1))) === true
+
     # Cominuscule ambient: one filtration step, trivially degenerate.
     let F = filtered_tangent_bundle(Gr(2, 4))
       S = spectral_sequence(F)
@@ -3566,7 +3571,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # retain the χ-level relation.
     W = tensor_product(exterior_power(Omega, 3), line_bundle(X, -1))
     S = spectral_sequence(W)
-    @test !does_E1_degenerate(S)
+    @test does_E1_degenerate(S) === missing
     H = cohomology(W)
     @test !is_determined(H[4])
     @test H[4] - H[5] == AffineExpr(1)

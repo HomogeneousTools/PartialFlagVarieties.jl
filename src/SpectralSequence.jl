@@ -134,15 +134,14 @@ end
 # ═══════════════════════════════════════════════════════════════════════════════
 
 """
-    does_E1_degenerate(S::SpectralSequence) -> Bool
+    does_E1_degenerate(S::SpectralSequence) -> Union{Bool,Missing}
 
-Test whether the spectral sequence has no room for a nonzero differential,
-i.e. no pair of E₁ entries in adjacent total degrees with strictly
+Return `true` if the E₁ page forces degeneration. A nonzero differential
+requires two nonzero entries in adjacent total degrees with strictly
 increasing `q`.
 
-This is a sufficient condition for degeneracy at E₁: when it holds,
-``\\mathrm{E}_1 = \\mathcal{E}_\\infty``.  When it fails the spectral sequence may still
-degenerate for other reasons, so `false` means "unknown".
+Return `missing` if a differential is possible. The E₁ page alone cannot
+prove that a differential is nonzero, so this test never returns `false`.
 
 For a character-valued spectral sequence the test is applied to each
 isotypical component separately, which is sharper: a differential must be
@@ -160,12 +159,12 @@ true
 julia> W = tensor_product(exterior_power(Omega, 3), line_bundle(X, -1));
 
 julia> does_E1_degenerate(spectral_sequence(W))
-false
+missing
 ```
 """
 function does_E1_degenerate(S::SpectralSequence{Int})
   diagonals = Set(p[1] + p[2] for p in keys(E1_page(S)))
-  !any(_has_potential_diff(S, i) for i in diagonals)
+  return any(_has_potential_diff(S, i) for i in diagonals) ? missing : true
 end
 
 function does_E1_degenerate(S::SpectralSequence{<:WeylCharacter})
@@ -191,13 +190,13 @@ end
 
 """
 Whether some differential can connect total degree `i` to total degree
-`i + 1` in `S`: true when an entry on diagonal `i` has strictly smaller `q`
-than an entry on diagonal `i + 1`.
+`i + 1` in `S`: true when a nonzero entry on diagonal `i` has strictly
+smaller `q` than a nonzero entry on diagonal `i + 1`.
 """
 function _has_potential_diff(S::SpectralSequence{Int}, i::Int)
   E = E1_page(S)
-  q_from = [pos[2] for pos in keys(E) if pos[1] + pos[2] == i]
-  q_to = [pos[2] for pos in keys(E) if pos[1] + pos[2] == i + 1]
+  q_from = [q for ((p, q), m) in E if p + q == i && !iszero(m)]
+  q_to = [q for ((p, q), m) in E if p + q == i + 1 && !iszero(m)]
   !isempty(q_from) && !isempty(q_to) && minimum(q_from) < maximum(q_to)
 end
 
