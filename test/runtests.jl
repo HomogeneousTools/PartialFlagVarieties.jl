@@ -882,6 +882,41 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test H3[0] == 35
   end
 
+  @testset "Cohomology: is_acyclic" begin
+    X = projective_space(1)
+    L = line_bundle(X, -1)
+    @test is_acyclic(L)
+    @test is_acyclic(L; characters=true)
+    @test !is_acyclic(structure_sheaf(X))
+    @test !is_acyclic(line_bundle(X, -2))
+
+    # Both dimensions are 1 - x, where x is the unknown connecting rank.
+    A, B = line_bundle(X, -2), structure_sheaf(X)
+    F = FilteredBundle(X, [A, B])
+    H = cohomology(F)
+    @test !is_determined(H)
+    @test !iszero(H)
+    @test is_acyclic(H) === missing
+    @test is_acyclic(F) === missing
+    @test all(is_acyclic, (L, F)) === missing
+    @test all(is_acyclic, (F, B)) === false
+
+    # The ranks cancel in χ even though neither dimension is known.
+    for G in (FilteredBundle(X, [A, 2 * B]), FilteredBundle(X, [2 * A, B]))
+      @test all(!is_determined, cohomology(G))
+      @test is_acyclic(G) === false
+    end
+
+    # A positive lower bound can rule out acyclicity even when χ = 0.
+    x = symbolic_variable(0)
+    @test is_acyclic(Cohomology([1 + x, 1 + x], 1)) === false
+    @test is_acyclic(Cohomology([x, x], 1)) === missing
+
+    Z = zero_locus(line_bundle(projective_space(2), 1))
+    @test is_acyclic(line_bundle(Z, -1))
+    @test !is_acyclic(structure_sheaf(Z))
+  end
+
   @testset "Cohomology: Euler characteristic" begin
     X = projective_space(4)
 
@@ -2285,7 +2320,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
     H_zero = cohomology(zero_bundle(Z))
     @test is_determined(H_zero)
-    @test all(is_zero_expr, H_zero.entries)
+    @test iszero(H_zero)
 
     H_TZ = cohomology(TZ)
     @test H_TZ.entries == AffineExpr.([0, 101, 1, 0])
@@ -2964,6 +2999,53 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test is_exceptional(structure_sheaf(X), Z)
     @test is_exceptional(line_bundle(X, 1), Z)
     @test is_exceptional_pair(structure_sheaf(X), line_bundle(X, 1), Z)
+  end
+
+  @testset "Exceptionality with symbolic Ext groups" begin
+    # On a (1, 2) section of Gr(2, 5) the self-Ext dimensions of Sym² U^∨
+    # are (1, x, x, 0, 0). The Euler characteristic alone cannot decide.
+    G = Gr(2, 5)
+    Z = zero_locus(line_bundle(G, 1) + line_bundle(G, 2))
+    E = symmetric_power(dual(universal_subbundle(G)), 2)
+    @test is_exceptional(E, Z) === missing
+    @test is_exceptional_sequence([E], Z) === missing
+    @test is_strong_exceptional_sequence([E], Z) === missing
+    @test is_exceptional_pair(E, E, Z) === false
+    @test is_exceptional_sequence([E, E], Z) === false
+    @test is_exceptional(2 * structure_sheaf(G), Z) === false
+
+    # The restriction to a smooth (1, 1) curve is O(-1) on ℙ¹.
+    # The Koszul computation leaves the two dimensions equal to x.
+    X = product(projective_space(1), projective_space(1))
+    Z = zero_locus(line_bundle(X, [1, 1]))
+    E = line_bundle(X, [-2, 1])
+    F = structure_sheaf(X)
+    @test_logs begin
+      @test is_exceptional_pair(E, F, Z) === missing
+      @test is_strong_exceptional_pair(E, F, Z) === missing
+      @test is_exceptional_sequence([E, F], Z) === missing
+      @test is_strong_exceptional_sequence([E, F], Z) === missing
+    end
+    # A later repeated object rules out both sequences.
+    @test is_exceptional_sequence([E, F, F], Z) === false
+    @test is_strong_exceptional_sequence([E, F, F], Z) === false
+
+    # On the (1, 3) curve Z ≅ ℙ¹ this is the strong pair (O(-1), O).
+    # Koszul gives (2 + x, x) for the forward Ext groups and leaves x = 0 undecided.
+    Z = zero_locus(line_bundle(X, [1, 3]))
+    E = line_bundle(X, [-1, 2])
+    @test is_exceptional_pair(E, F, Z) === true
+    @test is_strong_exceptional_pair(E, F, Z) === missing
+    @test is_strong_exceptional_sequence([E, F], Z) === missing
+    @test is_exceptional_sequence([E, F], Z) === true
+
+    # A nonzero forward Ext¹ rules out strong exceptionality even when
+    # the reverse Ext groups are undetermined.
+    Z = zero_locus(line_bundle(X, [3, 3]))
+    E = line_bundle(X, [3, -2])
+    @test is_exceptional_pair(E, F, Z) === missing
+    @test is_strong_exceptional_pair(E, F, Z) === false
+    @test is_exceptional(F, Z) === false
   end
 
   @testset "Exceptional sequence on zero locus: Fano lines on Q₁∩Q₂, g=3" begin
@@ -3812,7 +3894,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       @test length(nonzero) <= 1
 
       if isempty(nonzero)
-        @test all(iszero(H[i]) for i in 0:lastindex(H))
+        @test is_acyclic(H)
       else
         d = only(nonzero)
         HR = cohomology(Rq[d])
