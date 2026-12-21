@@ -235,18 +235,42 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     end
 
     @testset "Linear spaces, empty loci, and points" begin
+      P1 = projective_space(1)
       P3 = projective_space(3)
-      sources = (projective_space(1), P3, zero_locus(line_bundle(P3, 1)),
-        zero_locus(3 * line_bundle(P3, 1)), zero_locus(structure_sheaf(P3)))
+      # On a product, dropping the constant equation used to give either a
+      # negative polar degree or a spurious nonempty dual, depending on parity.
+      G = Gr(2, 4)
+      W = zero_locus(dual(universal_subbundle(G)) + universal_quotient_bundle(G))
+      Y = zero_locus(zero_bundle(P1))
+      sources = (
+        P1, P3, zero_locus(line_bundle(P3, 1)), zero_locus(3 * line_bundle(P3, 1)),
+        zero_locus(structure_sheaf(P3)), zero_locus(structure_sheaf(P1 * P1)),
+        zero_locus(structure_sheaf(P1 * projective_space(2))), product(Y, W, Y),
+      )
       for X in sources
         @test projective_dual_degree(X) === nothing
         @test projective_dual_codimension(X) === nothing
         @test projective_dual_defect(X) === nothing
       end
-      P1 = projective_space(1)
       for m in 2:4
         check_dual(zero_locus(line_bundle(P1, m)), m)
       end
+    end
+
+    @testset "Sections of Segre varieties" begin
+      P = projective_space(1)
+      # A divisor of bidegree (2,0) consists of two disjoint linear spaces.
+      # Their duals each have degree one and codimension n + 1.
+      for n in 1:3
+        X = P * projective_space(n)
+        check_dual(zero_locus(line_bundle(X, [2, 0])), 2, n)
+      end
+
+      # A (1,1) curve is a conic in its span. A further section gives two points.
+      X = P * P
+      L = line_bundle(X, [1, 1])
+      check_dual(zero_locus(L), 2)
+      check_dual(zero_locus(2 * L), 2)
     end
   end
 
