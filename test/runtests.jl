@@ -3482,6 +3482,12 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # The bounds that a parameter carries stay: here the second entry is at most 1.
     @test normal(AffineExpr(2) - x(0), AffineExpr(1) - x(0)) ==
       [AffineExpr(2) - x(0), AffineExpr(1) - x(0)]
+    # Proportional coefficients of the same sign are one parameter too.
+    @test normal(x(0) + x(1), 2 * x(0) + 2 * x(1)) == [x(0), 2 * x(0)]
+    # The combinations 2a + 3b do not fill the nonnegative integers, and stay apart.
+    @test normal(2 * x(0) + 3 * x(1)) == [3 * x(0) + 2 * x(1)]
+    # A parameter that is only bounded above is reversed.
+    @test normal(x(0) - x(1) + x(2), x(1) - x(0) + 3) == [x(0) - x(1) + 3, x(1)]
     # A matrix is read row by row.
     @test PartialFlagVarieties._normalize_parameters!(AffineExpr[x(1) x(2); x(2) x(1)]) ==
       AffineExpr[x(0) x(1); x(1) x(0)]
@@ -3491,7 +3497,8 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # The longer presentation of a row is computed only if the shorter one
     # leaves the row open; the table is the one from both presentations.
     exhaustive(Z) = PartialFlagVarieties._polyvector_parallelogram(Z; exhaustive=true)
-    loci = ZeroLocus[zero_locus(label) for label in ("52.4Z", "I3.3333", "41.19")]
+    # In the last of these fourfolds a row beyond the middle stays open.
+    loci = ZeroLocus[zero_locus(label) for label in ("52.4Z", "I3.3333", "41.19", "150.Jg")]
     X = Gr(3, 8)
     U_dual, H = dual(universal_subbundle(X)), line_bundle(X, 1)
     for (a, b) in ((3, 4), (3, 3), (3, 1), (3, 0), (2, 2))
