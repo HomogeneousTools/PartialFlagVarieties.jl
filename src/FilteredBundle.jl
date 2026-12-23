@@ -197,7 +197,7 @@ end
 # ═══════════════════════════════════════════════════════════════════════════════
 
 """
-    _root_heights(::Type{MDT}) -> Vector{Tuple{Int, Vector{WeightLatticeElem}}}
+    _root_heights(mdt::MarkedDynkinType) -> Vector{Tuple{Int, Vector{WeightLatticeElem}}}
 
 Compute the nonparabolic root height decomposition. Returns pairs
 `(height, weights)` sorted by increasing height, where `weights` are
@@ -216,10 +216,10 @@ function _root_heights(mdt::MarkedDynkinType)
   nonpar_roots = positive_nonparabolic_roots(mdt)
 
   # Group roots by nonparabolic height
-  height_groups = Dict{Int,Vector{typeof(first(nonpar_roots))}}()
+  height_groups = Dict{Int,Vector{RootSpaceElem}}()
   for α in nonpar_roots
     h = _nonparabolic_height(coefficients(α), marked)
-    push!(get!(height_groups, h, typeof(α)[]), α)
+    push!(get!(Vector{RootSpaceElem}, height_groups, h), α)
   end
 
   # Simple parabolic roots (at unmarked positions)

@@ -1397,6 +1397,10 @@ mdt(DT::DynkinType, marked) = MarkedDynkinType(DT, marked)
   # ═══════════════════════════════════════════════════════════════════════════
 
   @testset "FilteredBundle" begin
+    point = partial_flag_variety(TypeA(2), ())
+    @test n_filtration_steps(filtered_tangent_bundle(point)) == 0
+    @test iszero(filtered_cotangent_bundle(point))
+
     # Grassmannian: tangent bundle is irreducible → 1 filtration step
     X = Gr(2, 4)
     F = filtered_tangent_bundle(X)
