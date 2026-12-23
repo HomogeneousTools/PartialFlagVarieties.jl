@@ -89,14 +89,13 @@ let
   E3 = exterior_power(T, 3)
   S2 = symmetric_power(S, 2)
   tp = tensor_product(S, universal_quotient_bundle(X))
-  H = dimensions(E3)
+  H = cohomology(E3)
   Z = zero_locus(2 * line_bundle(X, 1))
   hodge_numbers(Z)
   euler_characteristic(Z)
   cohomology(structure_sheaf(Z))
   hochschild_cohomology(X)
-  beilinson_collection(X)
-  is_strong_exceptional_sequence(beilinson_collection(X))
+  is_strong_exceptional_sequence(beilinson_collection(projective_space(3)))
   filtered_tangent_bundle(X)
   schur_functor(X, (2, 1))
   is_calabi_yau(zero_locus(line_bundle(X, 4)))
@@ -185,7 +184,7 @@ header("2. Cohomology (cold)")
 # Cohomology of exterior powers of tangent bundle (full BWB pipeline)
 function _bench_cohom_ext_tangent(X, p)
   PartialFlagVarieties.clear_caches!()
-  dimensions(exterior_power(tangent_bundle(X), p))
+  cohomology(exterior_power(tangent_bundle(X), p))
 end
 
 for (label, X, p) in [
@@ -209,7 +208,7 @@ function _bench_bott_vanishing_sweep(X, q_max)
     Ωp = exterior_power(Ω, p)
     for q in 1:q_max
       Ωpq = twist(Ωp, 1, q)
-      H = dimensions(Ωpq)
+      H = cohomology(Ωpq)
       total += sum(H[i] for i in 0:d)
     end
   end
@@ -376,13 +375,13 @@ let X = Gr(2, 7)
   report("Hodge(7·O(1) CY3 on Gr(2,7))", b; category="zero_loci")
 end
 
-# Fano threefold 1-10: (∧²U)³ on Gr(3,7) — rank 9, dim 12
+# Fano threefold 1-10: (∧²U*)³ on Gr(3,7) — rank 9, dim 12
 let X = Gr(3, 7)
   U = universal_subbundle(X)
-  E = 3 * exterior_power(U, 2)
+  E = 3 * exterior_power(dual(U), 2)
   _bench_zl_hodge(E)
   b = @benchmark _bench_zl_hodge($E) evals = 1 samples = 3
-  report("Hodge((∧²U)³ on Gr(3,7))", b; category="zero_loci")
+  report("Hodge((∧²U*)³ on Gr(3,7))", b; category="zero_loci")
 end
 
 # CY3 No.28 on Gr(3,8): (∧²S*)⁴ — rank 12, dim 15
@@ -481,7 +480,7 @@ function _bench_hochschild_e2e(X)
   total = BigInt(0)
   for p in 0:d
     Ep = exterior_power(T, p)
-    H = dimensions(Ep)
+    H = cohomology(Ep)
     for i in 0:d
       total += H[i]
     end
