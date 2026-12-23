@@ -275,9 +275,7 @@ different twists are requested.
 """
 function _koszul_wedges!(Z::ZeroLocus)
   if Z.koszul_wedges === nothing
-    r = Int(rank(Z.defining_bundle))
-    E_dual = dual(Z.defining_bundle)
-    Z.koszul_wedges = CompletelyReducibleBundle[exterior_power(E_dual, i) for i in 0:r]
+    Z.koszul_wedges = _exterior_powers(dual(Z.defining_bundle))
   end
   Z.koszul_wedges
 end
