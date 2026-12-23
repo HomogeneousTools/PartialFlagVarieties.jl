@@ -207,7 +207,7 @@ end
 const _TENSOR_PRODUCT_CACHE = let b = _default_cache_budget()
   LRU{Tuple{IrrepLevi,IrrepLevi},Vector{Pair{IrrepLevi,Int}}}(;
     maxsize=_cache_maxsize(b, _DEFAULT_TENSOR_FRAC),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 

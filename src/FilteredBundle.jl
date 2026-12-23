@@ -74,6 +74,8 @@ struct FilteredBundle <: Bundle
   end
 end
 
+_cache_bytes(F::FilteredBundle) = sum(_cache_bytes, F.pieces; init=64)
+
 # ─── Accessors ───────────────────────────────────────────────────────────────
 
 """
