@@ -3487,6 +3487,22 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       AffineExpr[x(0) x(1); x(1) x(0)]
   end
 
+  @testset "hochschild_cohomology: longer presentations only when needed" begin
+    # The longer presentation of a row is computed only if the shorter one
+    # leaves the row open; the table is the one from both presentations.
+    exhaustive(Z) = PartialFlagVarieties._polyvector_parallelogram(Z; exhaustive=true)
+    loci = ZeroLocus[zero_locus(label) for label in ("52.4Z", "I3.3333", "41.19")]
+    X = Gr(3, 8)
+    U_dual, H = dual(universal_subbundle(X)), line_bundle(X, 1)
+    for (a, b) in ((3, 4), (3, 3), (3, 1), (3, 0), (2, 2))
+      summands = vcat(fill(U_dual, a), fill(H, b))
+      push!(loci, zero_locus(reduce(direct_sum, summands)))
+    end
+    for Z in loci
+      @test hochschild_cohomology(Z).data == exhaustive(Z).data
+    end
+  end
+
   @testset "les_kernel" begin
     var_counter = Ref(0)
     # H*(C) = 0 forces H*(A) = H*(B)
