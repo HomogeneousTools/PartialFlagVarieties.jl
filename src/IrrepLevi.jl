@@ -32,6 +32,18 @@ struct IrrepLevi
   λ::WeightLatticeElem
   central::Vector{Int}
   semisimple::WeightLatticeElem
+  # The hash of the coordinates of `λ`, computed where they are at hand as a
+  # `Vector{Int}`: the field `λ` is abstractly typed, so hashing it dispatches.
+  hash::UInt
+
+  function IrrepLevi(
+    mdt::MarkedDynkinType, λ::WeightLatticeElem, central::Vector{Int},
+    semisimple::WeightLatticeElem, coordinates::Vector{Int},
+  )
+    new(
+      mdt, λ, central, semisimple, foldl((h, c) -> hash(c, h), coordinates; init=zero(UInt))
+    )
+  end
 end
 
 marked_dynkin_type(rep::IrrepLevi) = rep.mdt
@@ -79,7 +91,7 @@ function IrrepLevi(mdt::MarkedDynkinType, λ::WeightLatticeElem)
     WeightLatticeElem(data.levi, λ_ivec[data.levi_nodes])
   end
 
-  IrrepLevi(mdt, λ, central, semisimple)
+  IrrepLevi(mdt, λ, central, semisimple, λ_ivec)
 end
 
 function IrrepLevi(
@@ -99,7 +111,8 @@ function IrrepLevi(
   coordinates .÷= data.ambient_denominator
 
   IrrepLevi(
-    mdt, WeightLatticeElem(dynkin_type(mdt), coordinates), Vector{Int}(central), semisimple
+    mdt, WeightLatticeElem(dynkin_type(mdt), coordinates), Vector{Int}(central), semisimple,
+    coordinates,
   )
 end
 
@@ -331,9 +344,10 @@ function IrrepLevi(mdt::MarkedDynkinType, coeffs::AbstractVector{<:Integer})
   IrrepLevi(mdt, WeightLatticeElem(dynkin_type(mdt), Vector{Int}(coeffs)))
 end
 
+# Weights of one type are equal exactly when they are identical, and `===` on the
+# abstractly typed field needs no dispatch.
 Base.:(==)(a::IrrepLevi, b::IrrepLevi) =
-  marked_dynkin_type(a) == marked_dynkin_type(b) &&
-  p_dominant_weight(a) == p_dominant_weight(b)
+  a.hash == b.hash && a.λ === b.λ && marked_dynkin_type(a) == marked_dynkin_type(b)
 
 # Equal representations have equal weights; the variety is hashed once per bundle.
-Base.hash(a::IrrepLevi, h::UInt) = hash(a.λ, h)
+Base.hash(a::IrrepLevi, h::UInt) = hash(a.hash, h)
