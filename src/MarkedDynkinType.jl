@@ -238,7 +238,7 @@ function positive_nonparabolic_roots(mdt::MarkedDynkinType)
   RS = RootSystem(dynkin_type(mdt))
   filter(
     α -> _nonparabolic_height(coefficients(α), marked_nodes(mdt)) > 0,
-    collect(positive_roots(RS)),
+    positive_roots(RS),
   )
 end
 
@@ -252,7 +252,7 @@ function positive_parabolic_roots(mdt::MarkedDynkinType)
   RS = RootSystem(dynkin_type(mdt))
   filter(
     α -> _nonparabolic_height(coefficients(α), marked_nodes(mdt)) == 0,
-    collect(positive_roots(RS)),
+    positive_roots(RS),
   )
 end
 
@@ -280,7 +280,7 @@ end
 
 function Base.show(io::IO, mdt::MarkedDynkinType)
   print(
-    io, "$(Semisimple._type_name(dynkin_type(mdt))) / P_{$(join(marked_nodes(mdt), ","))}"
+    io, "$(dynkin_type(mdt)) / P_{$(join(marked_nodes(mdt), ","))}"
   )
 end
 

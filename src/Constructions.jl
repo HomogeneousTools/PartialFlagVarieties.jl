@@ -354,11 +354,11 @@ function adjoint_variety(DT::DynkinType)
   # Determine the adjoint node
   isfam(DT, 'A') && return _adjoint_A(DT)
   isfam(DT, 'B') &&
-    return partial_flag_variety(DT, (2,), "Adj($(Semisimple._type_name(DT)))")
+    return partial_flag_variety(DT, (2,), "Adj($DT)")
   isfam(DT, 'C') &&
-    return partial_flag_variety(DT, (1,), "Adj($(Semisimple._type_name(DT)))")
+    return partial_flag_variety(DT, (1,), "Adj($DT)")
   isfam(DT, 'D') &&
-    return partial_flag_variety(DT, (2,), "Adj($(Semisimple._type_name(DT)))")
+    return partial_flag_variety(DT, (2,), "Adj($DT)")
   DT == TypeE(6) && return partial_flag_variety(DT, (2,), "Adj(E₆)")
   DT == TypeE(7) && return partial_flag_variety(DT, (1,), "Adj(E₇)")
   DT == TypeE(8) && return partial_flag_variety(DT, (8,), "Adj(E₈)")
@@ -370,7 +370,7 @@ end
 
 function _adjoint_A(DT::DynkinType)
   R = rank(DT)
-  return partial_flag_variety(DT, (1, R), "Adj($(Semisimple._type_name(DT)))")
+  return partial_flag_variety(DT, (1, R), "Adj($DT)")
 end
 
 """
@@ -394,11 +394,11 @@ julia> dimension(V)
 function coadjoint_variety(DT::DynkinType)
   isfam(DT, 'A') && return _adjoint_A(DT)  # self-dual
   isfam(DT, 'B') &&
-    return partial_flag_variety(DT, (1,), "Coadj($(Semisimple._type_name(DT)))")
+    return partial_flag_variety(DT, (1,), "Coadj($DT)")
   isfam(DT, 'C') &&
-    return partial_flag_variety(DT, (2,), "Coadj($(Semisimple._type_name(DT)))")
+    return partial_flag_variety(DT, (2,), "Coadj($DT)")
   isfam(DT, 'D') &&
-    return partial_flag_variety(DT, (2,), "Coadj($(Semisimple._type_name(DT)))")
+    return partial_flag_variety(DT, (2,), "Coadj($DT)")
   DT == TypeE(6) && return partial_flag_variety(DT, (2,), "Coadj(E₆)")
   DT == TypeE(7) && return partial_flag_variety(DT, (1,), "Coadj(E₇)")
   DT == TypeE(8) && return partial_flag_variety(DT, (8,), "Coadj(E₈)")

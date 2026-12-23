@@ -115,35 +115,19 @@ function full_flag_variety(DT::DynkinType, name::String="")
 end
 
 """
-    _flatten_dynkin_factors(DT::DynkinType) -> Vector{DynkinType}
-
-Flatten a simple or nested product Dynkin type into its ordered simple factors.
-"""
-_flatten_dynkin_factors(DT::DynkinType) = simple_factors(DT)
-
-"""
-    _combine_dynkin_factors(factors) -> DynkinType
-
-Rebuild a Dynkin type from an ordered list of simple factors.
-"""
-_combine_dynkin_factors(factors) = ProductDynkinType(factors...)
-
-"""
     _product_marked_dynkin_type(varieties...) -> MarkedDynkinType
 
 Construct the marked Dynkin type of a product ambient by concatenating the
 simple factors of each variety and shifting marked nodes by cumulative rank.
 """
 function _product_marked_dynkin_type(varieties::Vararg{PartialFlagVariety,N}) where {N}
-  factor_types = DynkinType[]
   marked = Int[]
   offset = 0
   for X in varieties
-    append!(factor_types, _flatten_dynkin_factors(dynkin_type(X)))
     append!(marked, (offset + m for m in marked_nodes(X)))
     offset += rank(dynkin_type(X))
   end
-  DT = _combine_dynkin_factors(factor_types)
+  DT = ProductDynkinType(dynkin_type.(varieties)...)
   MarkedDynkinType(DT, Tuple(marked))
 end
 
@@ -239,11 +223,11 @@ For `b = betti_numbers(X)`, `b[k]` is ``b_k(X)``.
 Use `parent(b)` to access the underlying ordinary one-based vector.
 """
 function betti_numbers(X::PartialFlagVariety)
-  degs_G = collect(degrees_fundamental_invariants(dynkin_type(X)))
+  degs_G = degrees_fundamental_invariants(dynkin_type(X))
   degs_L = if is_borel(marked_dynkin_type(X))
     Int[]
   else
-    collect(degrees_fundamental_invariants(levi_type(X)))
+    degrees_fundamental_invariants(levi_type(X))
   end
 
   num = foldl((p, d) -> _poly_mul(p, ones(BigInt, d)), degs_G; init=BigInt[1])
@@ -545,7 +529,7 @@ function anticanonical_degrees(X::PartialFlagVariety)
   marked = marked_nodes(X)
   unmarked = unmarked_nodes(X)
   n = length(unmarked)
-  C = Semisimple._cartan_matrix_data(DT)
+  C = cartan_matrix(DT)
 
   if n == 0
     return fill(2, length(marked))

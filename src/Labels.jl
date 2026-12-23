@@ -29,12 +29,11 @@ product type the marked nodes are partitioned by cumulative rank offsets.
 """
 function _mdt_to_factors(mdt::MarkedDynkinType)
   DT = dynkin_type(mdt)
-  simple_factors = _flatten_dynkin_factors(DT)
   marked = marked_nodes(mdt)
 
   factors = Factor[]
   offset = 0
-  for sf in simple_factors
+  for sf in simple_factors(DT)
     r = rank(sf)
     local_marked = [m - offset for m in marked if offset < m <= offset + r]
     mask = foldl(|, (1 << (m - 1) for m in local_marked); init=0)
@@ -59,7 +58,7 @@ Convert a vector of `ZeroLocus62.Factor` objects back to a `MarkedDynkinType`.
 function _factors_to_mdt(factors::Vector{Factor})
   length(factors) >= 1 || throw(ArgumentError("Need at least one factor"))
 
-  DT = parse_dynkin_type(join(("$(f.group)$(f.rank)" for f in factors), "x"))
+  DT = DynkinType([(f.group, f.rank) for f in factors])
 
   global_marked = Int[]
   offset = 0
@@ -81,7 +80,7 @@ end
 Split a weight's coefficient vector into per-factor weight vectors.
 """
 function _weight_to_summand_row(λ::WeightLatticeElem, factor_ranks::Vector{Int})
-  coeffs = collect(Int, coefficients(λ))
+  coeffs = coefficients(λ)
   row = Vector{Vector{Int}}()
   offset = 1
   for r in factor_ranks

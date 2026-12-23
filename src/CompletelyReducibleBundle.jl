@@ -535,7 +535,7 @@ coefficients into the coordinate block determined by `offset`.
 function _embed_ambient_weight(
   DT::DynkinType, λ::WeightLatticeElem, offset::Int
 )
-  weight_coefficients = collect(Int, coefficients(λ))
+  weight_coefficients = coefficients(λ)
   coordinate_range = _product_factor_range(rank(DT), length(weight_coefficients), offset)
   ambient_coefficients = zeros(Int, rank(DT))
   ambient_coefficients[coordinate_range] = weight_coefficients
