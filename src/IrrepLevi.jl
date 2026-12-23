@@ -53,31 +53,6 @@ Return the highest weight of the semisimple Levi factor component of `rep`.
 """
 semisimple_part(rep::IrrepLevi) = rep.semisimple
 
-@inline function _apply_central_ext(mdt::MarkedDynkinType, λ_ivec::AbstractVector{Int})
-  M = decomposition_matrix(mdt)
-  sf = Int(central_scaling_factor(mdt))
-  Int[
-    sum(round(Int, M[m, k] * sf) * λ_ivec[k] for k in eachindex(λ_ivec)) for
-    m in marked_nodes(mdt)
-  ]
-end
-
-@inline function _amb_scalars(mdt::MarkedDynkinType)
-  sf = Int(central_scaling_factor(mdt))
-  Minv = decomposition_matrix_inv(mdt)
-  sf_total = reduce(lcm, denominator.(Minv); init=sf)
-  (sf_total, sf_total ÷ sf)
-end
-
-@inline function _apply_Minv_int(mdt::MarkedDynkinType, x::AbstractVector{Int})
-  Minv = decomposition_matrix_inv(mdt)
-  sf_total, _ = _amb_scalars(mdt)
-  Int[
-    sum(round(Int, Minv[i, j] * sf_total) * x[j] for j in eachindex(x)) for
-    i in eachindex(x)
-  ]
-end
-
 """
     central_part(rep::IrrepLevi) -> Vector{Rational{Int}}
 
@@ -94,16 +69,14 @@ function _trivial_semisimple_weight(mdt::MarkedDynkinType)
 end
 
 function IrrepLevi(mdt::MarkedDynkinType, λ::WeightLatticeElem)
-  unmarked = unmarked_nodes(mdt)
-  λ_ivec = collect(Int, coefficients(λ))
-  central = _apply_central_ext(mdt, λ_ivec)
+  data = _mdt_data(mdt)
+  λ_ivec = Vector{Int}(coefficients(λ))
+  central = data.central_matrix * λ_ivec
 
-  semisimple = if is_borel(mdt)
+  semisimple = if data.levi === nothing
     _trivial_semisimple_weight(mdt)
   else
-    LT = levi_type(mdt)
-    perm = levi_permutation(mdt)
-    WeightLatticeElem(LT, Int[λ_ivec[perm[j]] for j in 1:rank(LT)])
+    WeightLatticeElem(data.levi, λ_ivec[data.levi_nodes])
   end
 
   IrrepLevi(mdt, λ, central, semisimple)
@@ -112,29 +85,22 @@ end
 function IrrepLevi(
   mdt::MarkedDynkinType, central::AbstractVector{Int}, semisimple::WeightLatticeElem
 )
-  length(central) == central_rank(mdt) || throw(
+  data = _mdt_data(mdt)
+  length(central) == length(data.marked_nodes) || throw(
     ArgumentError(
-      "Expected $(central_rank(mdt)) central coordinates, got $(length(central))."
+      "Expected $(length(data.marked_nodes)) central coordinates, got $(length(central))."
     ),
   )
 
-  DT = dynkin_type(mdt)
-  marked = marked_nodes(mdt)
-  unmarked = unmarked_nodes(mdt)
-  R = rank(DT)
-
-  sf_total, ratio = _amb_scalars(mdt)
-  coords_full = zeros(Int, R)
-  coords_full[collect(marked)] .= central .* ratio
-
-  ss_vec = coefficients(semisimple)
-  if !isempty(unmarked) && !isempty(ss_vec)
-    coords_full[collect(levi_permutation(mdt))] .= ss_vec .* sf_total
+  coordinates = data.ambient_from_central * central
+  if !isempty(data.levi_nodes)
+    coordinates .+= data.ambient_from_semisimple * Vector{Int}(coefficients(semisimple))
   end
+  coordinates .÷= data.ambient_denominator
 
-  λ = WeightLatticeElem(DT, div.(_apply_Minv_int(mdt, coords_full), sf_total^2))
-
-  IrrepLevi(mdt, λ, Vector{Int}(central), semisimple)
+  IrrepLevi(
+    mdt, WeightLatticeElem(dynkin_type(mdt), coordinates), Vector{Int}(central), semisimple
+  )
 end
 
 function IrrepLevi(
