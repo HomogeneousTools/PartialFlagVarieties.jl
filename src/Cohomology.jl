@@ -33,7 +33,7 @@ export borel_weil_bott
 const _BWB_WEIGHT_CACHE = let b = _default_cache_budget()
   LRU{WeightLatticeElem,Union{Nothing,Tuple{Int,WeightLatticeElem}}}(;
     maxsize=_cache_maxsize(b, _DEFAULT_BWB_FRAC * 0.2),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 

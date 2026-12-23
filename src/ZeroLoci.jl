@@ -350,13 +350,13 @@ end
 const _BWB_PAIR_CACHE = let b = _default_cache_budget()
   LRU{Tuple{IrrepLevi,IrrepLevi},Vector{Pair{Int,BigInt}}}(;
     maxsize=_cache_maxsize(b, _DEFAULT_BWB_FRAC * 0.8),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 const _COTANGENT_POWER_CACHE = let b = _default_cache_budget()
   LRU{Tuple{MarkedDynkinType,Int},CompletelyReducibleBundle}(;
     maxsize=_cache_maxsize(b, _DEFAULT_STRUCTURAL_FRAC * 0.1),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 
@@ -370,7 +370,7 @@ end
 const _FILTERED_COTANGENT_POWER_CACHE = let b = _default_cache_budget()
   LRU{Tuple{MarkedDynkinType,Int},FilteredBundle}(;
     maxsize=_cache_maxsize(b, _DEFAULT_STRUCTURAL_FRAC * 0.1),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 

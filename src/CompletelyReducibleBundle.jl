@@ -96,6 +96,8 @@ struct CompletelyReducibleBundle <: Bundle
   end
 end
 
+_cache_bytes(E::CompletelyReducibleBundle) = _cache_bytes(E.components)
+
 # A direct sum is unordered, so equality compares the summands as a multiset.
 # The ordered comparison is tried first: bundles built the same way agree
 # summand by summand, and that is the common case.
@@ -583,13 +585,13 @@ end
 const _tangent_reps_cache = let b = _default_cache_budget()
   LRU{MarkedDynkinType,Vector{IrrepLevi}}(;
     maxsize=_cache_maxsize(b, _DEFAULT_STRUCTURAL_FRAC * 0.3),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 const _cotangent_reps_cache = let b = _default_cache_budget()
   LRU{MarkedDynkinType,Vector{IrrepLevi}}(;
     maxsize=_cache_maxsize(b, _DEFAULT_STRUCTURAL_FRAC * 0.3),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 

@@ -31,7 +31,7 @@ const _SEQUENCE_STATUS_CACHE = let b = _default_cache_budget()
     NTuple{2,Union{Bool,Missing}},
   }(;
     maxsize=_cache_maxsize(b, _DEFAULT_STRUCTURAL_FRAC * 0.1),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 

@@ -99,10 +99,12 @@ struct _MarkedDynkinData
   dimension::Int
 end
 
+_cache_bytes(data::_MarkedDynkinData) = 256 + 32 * length(data.decomposition_matrix)
+
 const _marked_dynkin_cache = let b = _default_cache_budget()
   LRU{MarkedDynkinType,_MarkedDynkinData}(;
     maxsize=_cache_maxsize(b, _DEFAULT_STRUCTURAL_FRAC * 0.4),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 
