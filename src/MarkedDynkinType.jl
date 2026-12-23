@@ -33,6 +33,7 @@ julia> unmarked_nodes(mdt)
 struct MarkedDynkinType
   dynkin::DataType
   marked::Tuple{Vararg{Int}}
+  hash::UInt
 
   function MarkedDynkinType(dynkin::DataType, marked::Tuple{Vararg{Int}})
     dynkin <: DynkinType || throw(ArgumentError("Expected a Dynkin type, got $dynkin"))
@@ -52,7 +53,7 @@ struct MarkedDynkinType
       "Marked nodes must be distinct, got $marked"
     ))
 
-    new(dynkin, marked)
+    new(dynkin, marked, hash(marked, hash(dynkin)))
   end
 end
 
@@ -392,9 +393,13 @@ function _marked_diagram_E(::Type{DT}, marked) where {DT<:TypeE}
 end
 
 Base.:(==)(a::MarkedDynkinType, b::MarkedDynkinType) =
-  dynkin_type(a) == dynkin_type(b) && marked_nodes(a) == marked_nodes(b)
+  a === b ||
+  (
+    a.hash == b.hash && dynkin_type(a) == dynkin_type(b) &&
+    marked_nodes(a) == marked_nodes(b)
+  )
 
-Base.hash(mdt::MarkedDynkinType, h::UInt) = hash((dynkin_type(mdt), marked_nodes(mdt)), h)
+Base.hash(mdt::MarkedDynkinType, h::UInt) = hash(mdt.hash, h)
 
 """
     is_exceptional_type(DT::Type{<:DynkinType}) -> Bool
