@@ -4367,15 +4367,14 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   @testset "CacheConfig" begin
     info0 = PartialFlagVarieties.cache_info()
     @test info0 isa NamedTuple
-    @test :tensor_product in keys(info0)
-    @test :bwb_pair in keys(info0)
+    @test :bwb_weight in keys(info0)
     @test :marked_dynkin in keys(info0)
 
     @test PartialFlagVarieties.clear_caches!() === nothing
 
     PartialFlagVarieties.configure_caches!(budget=64 * 1024 * 1024)
     info_small = PartialFlagVarieties.cache_info()
-    @test info_small.tensor_product.maxsize > 0
+    @test info_small.bwb_weight.maxsize > 0
 
     @test PartialFlagVarieties.configure_caches!() === nothing
   end

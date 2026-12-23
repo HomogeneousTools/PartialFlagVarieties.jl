@@ -188,13 +188,6 @@ end
 
 # ─── Cached tensor product ──────────────────────────────────────────────────
 
-const _TENSOR_PRODUCT_CACHE = let b = _default_cache_budget()
-  LRU{Tuple{IrrepLevi,IrrepLevi},Vector{Pair{IrrepLevi,Int}}}(;
-    maxsize=_cache_maxsize(b, _DEFAULT_TENSOR_FRAC),
-    by=_cache_bytes,
-  )
-end
-
 """
 Canonical order for an unordered cache key: tensor products of Levi
 representations are symmetric (``V ⊗ W ≅ W ⊗ V``, and every consumer treats
@@ -204,8 +197,37 @@ function _unordered_pair(a::IrrepLevi, b::IrrepLevi)
   hash(a) <= hash(b) ? (a, b) : (b, a)
 end
 
+# What is computed over and over on one variety. The variety owns these caches,
+# so they are released with it, and a lookup is a dictionary access.
+struct _VarietyCaches
+  lock::Base.Threads.SpinLock
+  tensor_products::Dict{Tuple{IrrepLevi,IrrepLevi},Vector{Pair{IrrepLevi,Int}}}
+  cohomology_of_products::Dict{Tuple{IrrepLevi,IrrepLevi},Vector{Pair{Int,BigInt}}}
+  # degree and dimension of the cohomology of an irreducible bundle; degree -1 if acyclic
+  cohomology_of_summands::Dict{IrrepLevi,Tuple{Int,BigInt}}
+end
+
+_new_variety_caches() = _VarietyCaches(
+  Base.Threads.SpinLock(),
+  Dict{Tuple{IrrepLevi,IrrepLevi},Vector{Pair{IrrepLevi,Int}}}(),
+  Dict{Tuple{IrrepLevi,IrrepLevi},Vector{Pair{Int,BigInt}}}(),
+  Dict{IrrepLevi,Tuple{Int,BigInt}}(),
+)
+
+_caches(mdt::MarkedDynkinType) = _mdt_data(mdt).caches::_VarietyCaches
+
+# The value is computed outside the lock, so `compute` may use the caches itself.
+function _memoize!(compute, caches::_VarietyCaches, cache::Dict{K,V}, key::K) where {K,V}
+  value = Base.@lock caches.lock get(cache, key, nothing)
+  value === nothing || return value
+  value = compute()::V
+  Base.@lock caches.lock cache[key] = value
+  value
+end
+
 function _tensor_product_terms(a::IrrepLevi, b::IrrepLevi)
-  get!(_TENSOR_PRODUCT_CACHE, _unordered_pair(a, b)) do
+  caches = _caches(marked_dynkin_type(a))
+  _memoize!(caches, caches.tensor_products, _unordered_pair(a, b)) do
     _tensor_product_terms_uncached(a, b)
   end
 end
@@ -232,8 +254,7 @@ _symmetric_power_character_generic(@nospecialize(ss::WeightLatticeElem), k::Int)
 Return the tensor product of two irreducible Levi representations as a list
 of irreducible summands (with multiplicity).
 
-Results are cached in a thread-safe LRU cache to avoid redundant Lie
-decomposition calls.
+Results are cached by the variety, to avoid redundant Lie decomposition calls.
 """
 function tensor_product(a::IrrepLevi, b::IrrepLevi)
   terms = _tensor_product_terms(a, b)
