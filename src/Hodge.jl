@@ -110,7 +110,7 @@ function _filtered_hodge_matrix(d::Int, wedge)
       H[p + 1, q + 1] = Hp[q + 1]
     end
   end
-  _renumber_variables!(H)
+  _normalize_parameters!(H)
   H
 end
 
@@ -444,7 +444,7 @@ function hodge_numbers(Z::ZeroLocus)
     M[p + 1, q + 1] = M[d - p + 1, d - q + 1]
   end
 
-  OffsetMatrix(_renumber_variables!(M), -1, -1)
+  OffsetMatrix(_normalize_parameters!(M), -1, -1)
 end
 
 """
@@ -1006,7 +1006,7 @@ function twisted_hodge_numbers(
     return _complete_intersection_hodge(Z, only(picard_degrees(L)))
   end
   M = _twisted_hodge_symbolic(Z, L, Ref(0))
-  OffsetMatrix(_renumber_variables!(M), -1, -1)
+  OffsetMatrix(_normalize_parameters!(M), -1, -1)
 end
 
 """
@@ -1224,7 +1224,7 @@ function hochschild_cohomology(Z::ZeroLocus)
   end
 
   # ── Renumber remaining symbolic variables ──────────────────────────────
-  _renumber_variables!(data)
+  _normalize_parameters!(data)
 
   PolyvectorParallelogram(data, d)
 end

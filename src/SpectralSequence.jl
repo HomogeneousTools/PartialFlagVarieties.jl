@@ -276,6 +276,6 @@ H⁵ = 1 - x_0
 """
 function cohomology(F::FilteredBundle)
   entries = _cohomology_filtered(F, Ref(0))
-  _renumber_variables!(entries)
+  _normalize_parameters!(entries)
   Cohomology{AffineExpr}(entries, dimension(variety(F)))
 end
