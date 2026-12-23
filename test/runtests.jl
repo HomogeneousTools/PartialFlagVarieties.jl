@@ -501,6 +501,10 @@ mdt(DT::DynkinType, marked) = MarkedDynkinType(DT, marked)
     O = structure_sheaf(X)
     O2 = PartialFlagVarieties.O(X)
     Z = zero_bundle(X)
+    H_zero = cohomology(Z; characters=true)
+    @test iszero(H_zero)
+    @test all(χ -> χ.type == dynkin_type(X), H_zero)
+    @test iszero(dimensions(H_zero))
     @test rank(O) == 1
     @test variety(O2) === X
     @test components(O) == components(O2)
