@@ -1,13 +1,12 @@
 using Test
 using PartialFlagVarieties
 using Semisimple
-using StaticArrays
 
 # The default cache budget is ~10% of system RAM per process, which is far
 # more than the test workloads need; cap it so a test run stays lean.
 PartialFlagVarieties.configure_caches!(; budget=256 * 1024^2)
 
-mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
+mdt(DT::DynkinType, marked) = MarkedDynkinType(DT, marked)
 
 @testset "PartialFlagVarieties.jl" begin
 
@@ -19,7 +18,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   # ═══════════════════════════════════════════════════════════════════════════
 
   @testset "Dynkin type strings reaching a variety constructor" begin
-    @test dynkin_type(partial_flag_variety("A3", 1)) === TypeA{3}
+    @test dynkin_type(partial_flag_variety("A3", 1)) === TypeA(3)
     @test_throws ArgumentError partial_flag_variety("Q7", 1)
     @test_throws ArgumentError partial_flag_variety("", 1)
     @test_throws ArgumentError partial_flag_variety("B1", 1)
@@ -30,7 +29,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   # ═══════════════════════════════════════════════════════════════════════════
 
   @testset "MarkedDynkinType basics" begin
-    MDT = mdt(TypeA{4}, (2,))
+    MDT = mdt(TypeA(4), (2,))
 
     @test marked_nodes(MDT) == (2,)
     @test unmarked_nodes(MDT) == (1, 3, 4)
@@ -39,35 +38,35 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test rank(MDT) == 4
 
     # Full flag
-    MDT_full = mdt(TypeA{3}, (1, 2, 3))
+    MDT_full = mdt(TypeA(3), (1, 2, 3))
     @test levi_type(MDT_full) === nothing
     @test central_rank(MDT_full) == 3
     @test levi_rank(MDT_full) == 0
 
     # Two marked nodes
-    MDT2 = mdt(TypeA{4}, (1, 3))
+    MDT2 = mdt(TypeA(4), (1, 3))
     @test marked_nodes(MDT2) == (1, 3)
     @test unmarked_nodes(MDT2) == (2, 4)
     @test central_rank(MDT2) == 2
   end
 
   @testset "MarkedDynkinType constructors" begin
-    mdt1 = MarkedDynkinType(TypeA{3}, (2,))
-    @test dynkin_type(mdt1) === TypeA{3}
+    mdt1 = MarkedDynkinType(TypeA(3), (2,))
+    @test dynkin_type(mdt1) === TypeA(3)
     @test marked_nodes(mdt1) == (2,)
 
-    mdt2 = MarkedDynkinType(TypeB{4}, [1, 3])
-    @test dynkin_type(mdt2) === TypeB{4}
+    mdt2 = MarkedDynkinType(TypeB(4), [1, 3])
+    @test dynkin_type(mdt2) === TypeB(4)
     @test marked_nodes(mdt2) == (1, 3)
 
-    mdt3 = MarkedDynkinType(TypeD{5}, 5)
-    @test dynkin_type(mdt3) === TypeD{5}
+    mdt3 = MarkedDynkinType(TypeD(5), 5)
+    @test dynkin_type(mdt3) === TypeD(5)
     @test marked_nodes(mdt3) == (5,)
   end
 
   @testset "is_borel" begin
-    @test is_borel(marked_dynkin_type(full_flag_variety(TypeA{3}))) == true
-    @test is_borel(marked_dynkin_type(full_flag_variety(TypeB{3}))) == true
+    @test is_borel(marked_dynkin_type(full_flag_variety(TypeA(3)))) == true
+    @test is_borel(marked_dynkin_type(full_flag_variety(TypeB(3)))) == true
     @test is_borel(marked_dynkin_type(full_flag_variety(TypeG2))) == true
     @test is_borel(marked_dynkin_type(Gr(2, 4))) == false
     @test is_borel(marked_dynkin_type(projective_space(3))) == false
@@ -89,23 +88,23 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
   @testset "Levi type computation" begin
     # Gr(2,5) = A4/P2 → Levi = A1 × A2
-    @test levi_type(mdt(TypeA{4}, (2,))) ==
-      ProductDynkinType{Tuple{TypeA{1},TypeA{2}}}
+    @test levi_type(mdt(TypeA(4), (2,))) ==
+      ProductDynkinType(TypeA(1), TypeA(2))
 
     # Gr(1,5) = A4/P1 → Levi = A3
-    @test levi_type(mdt(TypeA{4}, (1,))) == TypeA{3}
+    @test levi_type(mdt(TypeA(4), (1,))) == TypeA(3)
 
     # D5/P5 → Levi = A4
-    @test levi_type(mdt(TypeD{5}, (5,))) == TypeA{4}
+    @test levi_type(mdt(TypeD(5), (5,))) == TypeA(4)
 
     # B3/P1 → Levi = B2
-    @test levi_type(mdt(TypeB{3}, (1,))) == TypeB{2}
+    @test levi_type(mdt(TypeB(3), (1,))) == TypeB(2)
 
     # E6/P1 → Levi = D5
-    @test levi_type(mdt(TypeE{6}, (1,))) == TypeD{5}
+    @test levi_type(mdt(TypeE(6), (1,))) == TypeD(5)
 
     # E6/P2 → Levi = A4 × ... (compute and check rank)
-    @test levi_rank(mdt(TypeE{6}, (2,))) == 5
+    @test levi_rank(mdt(TypeE(6), (2,))) == 5
   end
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -113,17 +112,17 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   # ═══════════════════════════════════════════════════════════════════════════
 
   @testset "PartialFlagVariety constructors" begin
-    V = partial_flag_variety(TypeA{3}, (2,))
+    V = partial_flag_variety(TypeA(3), (2,))
     @test V isa PartialFlagVariety
     @test marked_nodes(V) == (2,)
-    @test marked_dynkin_type(V) == MarkedDynkinType(TypeA{3}, (2,))
+    @test marked_dynkin_type(V) == MarkedDynkinType(TypeA(3), (2,))
     @test unmarked_nodes(V) == (1, 3)
-    @test dynkin_type(V) == TypeA{3}
-    @test levi_type(V) == ProductDynkinType{Tuple{TypeA{1},TypeA{1}}}
+    @test dynkin_type(V) == TypeA(3)
+    @test levi_type(V) == ProductDynkinType(TypeA(1), TypeA(1))
     @test levi_rank(V) == 2
     @test central_rank(V) == 1
 
-    V_full = full_flag_variety(TypeA{2})
+    V_full = full_flag_variety(TypeA(2))
     @test is_full_flag_variety(V_full)
     @test levi_type(V_full) === nothing
 
@@ -173,9 +172,9 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test_throws ArgumentError quadric(0)
 
     # Marked nodes must be in range and distinct (validated, not silently fixed).
-    @test_throws ArgumentError partial_flag_variety(TypeA{3}, [4])     # node > rank
-    @test_throws ArgumentError partial_flag_variety(TypeA{3}, [0])     # node < 1
-    @test_throws ArgumentError partial_flag_variety(TypeA{3}, [2, 2])  # repeated node
+    @test_throws ArgumentError partial_flag_variety(TypeA(3), [4])     # node > rank
+    @test_throws ArgumentError partial_flag_variety(TypeA(3), [0])     # node < 1
+    @test_throws ArgumentError partial_flag_variety(TypeA(3), [2, 2])  # repeated node
     @test_throws ArgumentError partial_flag_variety("B3", [4])         # node > rank
   end
 
@@ -186,7 +185,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
     @test XY isa PartialFlagVariety
     @test XY == X * Y
-    @test XY == partial_flag_variety(ProductDynkinType{Tuple{TypeA{1},TypeA{2}}}, (1, 2))
+    @test XY == partial_flag_variety(ProductDynkinType(TypeA(1), TypeA(2)), (1, 2))
     @test dimension(XY) == dimension(X) + dimension(Y)
     @test picard_rank(XY) == picard_rank(X) + picard_rank(Y)
     @test marked_nodes(XY) == (1, 2)
@@ -205,9 +204,9 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
   @testset "Dimensions" begin
     # Projective spaces: dim(ℙⁿ) = n
-    @test dimension(partial_flag_variety(TypeA{1}, (1,))) == 1
-    @test dimension(partial_flag_variety(TypeA{2}, (1,))) == 2
-    @test dimension(partial_flag_variety(TypeA{4}, (1,))) == 4
+    @test dimension(partial_flag_variety(TypeA(1), (1,))) == 1
+    @test dimension(partial_flag_variety(TypeA(2), (1,))) == 2
+    @test dimension(partial_flag_variety(TypeA(4), (1,))) == 4
 
     # Grassmannians: dim(Gr(k,n)) = k(n-k)
     @test dimension(Gr(2, 4)) == 4
@@ -215,8 +214,8 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test dimension(Gr(3, 6)) == 9
 
     # Full flag: dim(G/B) = |Φ⁺|
-    @test dimension(partial_flag_variety(TypeA{2}, (1, 2))) == 3
-    @test dimension(full_flag_variety(TypeA{3})) == 6
+    @test dimension(partial_flag_variety(TypeA(2), (1, 2))) == 3
+    @test dimension(full_flag_variety(TypeA(3))) == 6
 
     # Exceptional: Cayley plane OP² = E6/P1 has dim 16
     @test dimension(cayley_plane()) == 16
@@ -240,8 +239,8 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
   @testset "Picard rank" begin
     @test picard_rank(Gr(2, 5)) == 1
-    @test picard_rank(partial_flag_variety(TypeA{3}, (1, 3))) == 2
-    @test picard_rank(full_flag_variety(TypeA{3})) == 3
+    @test picard_rank(partial_flag_variety(TypeA(3), (1, 3))) == 2
+    @test picard_rank(full_flag_variety(TypeA(3))) == 3
   end
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -268,7 +267,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test euler_characteristic(OGr(5, 10)) == 16
 
     # χ(G/B) = |W|
-    @test euler_characteristic(full_flag_variety(TypeA{2})) == 6
+    @test euler_characteristic(full_flag_variety(TypeA(2))) == 6
   end
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -303,12 +302,12 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   # ═══════════════════════════════════════════════════════════════════════════
 
   @testset "Decomposition matrix" begin
-    MDT = mdt(TypeA{3}, (2,))
+    MDT = mdt(TypeA(3), (2,))
     M = decomposition_matrix(MDT)
     Minv = decomposition_matrix_inv(MDT)
 
     # M * Minv = I
-    @test M * Minv ≈ SMatrix{3,3,Rational{Int}}(1, 0, 0, 0, 1, 0, 0, 0, 1)
+    @test M * Minv ≈ [1 0 0; 0 1 0; 0 0 1]
 
     # Unmarked rows are identity
     @test M[1, 1] == 1 && M[1, 2] == 0 && M[1, 3] == 0
@@ -321,9 +320,9 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
   @testset "Classification predicates" begin
     @test is_generalized_grassmannian(Gr(2, 4))
-    @test !is_generalized_grassmannian(partial_flag_variety(TypeA{3}, (1, 3)))
+    @test !is_generalized_grassmannian(partial_flag_variety(TypeA(3), (1, 3)))
 
-    @test is_full_flag_variety(full_flag_variety(TypeA{2}))
+    @test is_full_flag_variety(full_flag_variety(TypeA(2)))
     @test !is_full_flag_variety(Gr(2, 4))
 
     # Projective space — every model, including accidental isomorphisms
@@ -345,22 +344,22 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test is_cominuscule(quadric(8))                            # D5/P1
     @test is_cominuscule(OGr(5, 10))                            # D5/P5
     @test is_cominuscule(cayley_plane())                        # E6/P1
-    @test !is_cominuscule(partial_flag_variety(TypeB{3}, (2,)))
+    @test !is_cominuscule(partial_flag_variety(TypeB(3), (2,)))
 
     # Minuscule
     @test is_minuscule(Gr(2, 5))
-    @test is_minuscule(partial_flag_variety(TypeB{3}, (3,)))
+    @test is_minuscule(partial_flag_variety(TypeB(3), (3,)))
     @test is_minuscule(OGr(5, 10))
-    @test !is_minuscule(partial_flag_variety(TypeB{3}, (1,)))
+    @test !is_minuscule(partial_flag_variety(TypeB(3), (1,)))
 
     # Adjoint
-    @test is_adjoint(partial_flag_variety(TypeA{3}, (1, 3)))    # ℙ(T*ℙ³)
-    @test is_adjoint(adjoint_variety(TypeB{3}))
+    @test is_adjoint(partial_flag_variety(TypeA(3), (1, 3)))    # ℙ(T*ℙ³)
+    @test is_adjoint(adjoint_variety(TypeB(3)))
     @test is_adjoint(adjoint_variety(TypeG2))
-    @test is_adjoint(partial_flag_variety(TypeE{6}, (2,)))
+    @test is_adjoint(partial_flag_variety(TypeE(6), (2,)))
 
     # Coadjoint
-    @test is_coadjoint(coadjoint_variety(TypeB{3}))
+    @test is_coadjoint(coadjoint_variety(TypeB(3)))
     @test is_coadjoint(coadjoint_variety(TypeG2))
   end
 
@@ -370,13 +369,13 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
   @testset "Tangent weights" begin
     # ℙⁿ: tangent bundle is irreducible → 1 tangent weight
-    @test length(tangent_weights(mdt(TypeA{4}, (1,)))) == 1
+    @test length(tangent_weights(mdt(TypeA(4), (1,)))) == 1
 
     # Gr(2,4) = A3/P2: T = S* ⊗ Q (irreducible under Levi) → 1 tangent weight
-    @test length(tangent_weights(mdt(TypeA{3}, (2,)))) == 1
+    @test length(tangent_weights(mdt(TypeA(3), (2,)))) == 1
 
     # Full flag: each positive root is maximal → #tangent weights = dim
-    @test length(tangent_weights(mdt(TypeA{2}, (1, 2)))) == 3
+    @test length(tangent_weights(mdt(TypeA(2), (1, 2)))) == 3
   end
 
   # ═══════════════════════════════════════════════════════════════════════════
@@ -384,16 +383,16 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   # ═══════════════════════════════════════════════════════════════════════════
 
   @testset "Root decomposition" begin
-    MDT = mdt(TypeA{3}, (2,))
+    MDT = mdt(TypeA(3), (2,))
 
     nonpar = positive_nonparabolic_roots(MDT)
     par = positive_parabolic_roots(MDT)
 
     # Total = n_positive_roots(A3) = 6
-    @test length(nonpar) + length(par) == n_positive_roots(TypeA{3})
+    @test length(nonpar) + length(par) == n_positive_roots(TypeA(3))
 
     # dim(G/P) = number of nonparabolic positive roots
-    X = partial_flag_variety(TypeA{3}, (2,))
+    X = partial_flag_variety(TypeA(3), (2,))
     @test length(nonpar) == dimension(X)
   end
 
@@ -402,10 +401,10 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   # ═══════════════════════════════════════════════════════════════════════════
 
   @testset "IrrepLevi construction" begin
-    MDT = mdt(TypeA{3}, (2,))
+    MDT = mdt(TypeA(3), (2,))
 
     # Fundamental weight ω₁
-    ω₁ = fundamental_weight(TypeA{3}, 1)
+    ω₁ = fundamental_weight(TypeA(3), 1)
     rep = IrrepLevi(MDT, ω₁)
     @test length(central_part(rep)) == 1
     @test semisimple_part(rep) isa WeightLatticeElem
@@ -429,24 +428,24 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     L_rep = only(components(line_bundle(X, 3)))
     @test degree(L_rep) == 1
 
-    X_flag = full_flag_variety(TypeA{2})
+    X_flag = full_flag_variety(TypeA(2))
     L_full = only(components(line_bundle(X_flag, [1, 2])))
     @test degree(L_full) == 1
   end
 
   @testset "IrrepLevi round-trip" begin
-    MDT = mdt(TypeA{4}, (2,))
+    MDT = mdt(TypeA(4), (2,))
 
     for i in 1:4
-      ω = fundamental_weight(TypeA{4}, i)
+      ω = fundamental_weight(TypeA(4), i)
       rep = IrrepLevi(MDT, ω)
       @test to_ambient_weight(MDT, rep) == ω
     end
   end
 
   @testset "IrrepLevi dual" begin
-    MDT = mdt(TypeA{3}, (2,))
-    ω₁ = fundamental_weight(TypeA{3}, 1)
+    MDT = mdt(TypeA(3), (2,))
+    ω₁ = fundamental_weight(TypeA(3), 1)
     rep = IrrepLevi(MDT, ω₁)
     d = dual(rep)
     # Central part is negated under dual
@@ -548,7 +547,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test rank(L) == 1
 
     # Picard rank > 1 → single-int form errors
-    X2 = partial_flag_variety(TypeA{3}, (1, 3))
+    X2 = partial_flag_variety(TypeA(3), (1, 3))
     @test picard_rank(X2) == 2
     @test_throws ArgumentError line_bundle(X2, 1)
 
@@ -603,7 +602,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       CompletelyReducibleBundle(X, [[0, 1, 0, 0], [0, 0, 0, 0]])
 
     # multi-step flag Fl(1, 3; 4): indexed subbundle and per-node line-bundle degrees
-    Xf = partial_flag_variety(TypeA{3}, (1, 3))
+    Xf = partial_flag_variety(TypeA(3), (1, 3))
     @test S(Xf, 1) == universal_subbundle(Xf, 1)
     @test rank(S(Xf, 2)) == rank(universal_subbundle(Xf, 2))
     @test O(Xf, [2, 3]) == line_bundle(Xf, [2, 3])
@@ -649,7 +648,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test external_tensor_product(direct_sum(L, L), M) ==
       direct_sum(box_product, box_product)
 
-    F = filtered_tangent_bundle(full_flag_variety(TypeA{2}))
+    F = filtered_tangent_bundle(full_flag_variety(TypeA(2)))
     G = filtered_tangent_bundle(Gr(2, 4))
     filtered_product = external_tensor_product(F, G)
     @test filtered_product isa FilteredBundle
@@ -721,29 +720,29 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test det_tangent_is_anticanonical(flag_variety(5, [2, 3]))
     @test det_tangent_is_anticanonical(flag_variety(5, [1, 4]))
     @test det_tangent_is_anticanonical(flag_variety(6, [2, 4]))
-    @test det_tangent_is_anticanonical(full_flag_variety(TypeA{2}))
-    @test det_tangent_is_anticanonical(full_flag_variety(TypeA{3}))
-    @test det_tangent_is_anticanonical(full_flag_variety(TypeA{4}))
+    @test det_tangent_is_anticanonical(full_flag_variety(TypeA(2)))
+    @test det_tangent_is_anticanonical(full_flag_variety(TypeA(3)))
+    @test det_tangent_is_anticanonical(full_flag_variety(TypeA(4)))
     @test det_tangent_is_anticanonical(quadric(3))
     @test det_tangent_is_anticanonical(quadric(5))
     @test det_tangent_is_anticanonical(quadric(7))
     @test det_tangent_is_anticanonical(OGr(2, 7))
     @test det_tangent_is_anticanonical(OGr(3, 7))
     @test det_tangent_is_anticanonical(OGr(2, 9))
-    @test det_tangent_is_anticanonical(partial_flag_variety(TypeB{4}, [1, 3]))
-    @test det_tangent_is_anticanonical(partial_flag_variety(TypeB{4}, [2, 4]))
-    @test det_tangent_is_anticanonical(full_flag_variety(TypeB{3}))
-    @test det_tangent_is_anticanonical(full_flag_variety(TypeB{4}))
+    @test det_tangent_is_anticanonical(partial_flag_variety(TypeB(4), [1, 3]))
+    @test det_tangent_is_anticanonical(partial_flag_variety(TypeB(4), [2, 4]))
+    @test det_tangent_is_anticanonical(full_flag_variety(TypeB(3)))
+    @test det_tangent_is_anticanonical(full_flag_variety(TypeB(4)))
     @test det_tangent_is_anticanonical(SGr(1, 4))
     @test det_tangent_is_anticanonical(LGr(2, 4))
     @test det_tangent_is_anticanonical(LGr(3, 6))
     @test det_tangent_is_anticanonical(LGr(4, 8))
     @test det_tangent_is_anticanonical(SGr(2, 6))
     @test det_tangent_is_anticanonical(SGr(1, 8))
-    @test det_tangent_is_anticanonical(partial_flag_variety(TypeC{4}, [2, 4]))
-    @test det_tangent_is_anticanonical(partial_flag_variety(TypeC{4}, [1, 3]))
-    @test det_tangent_is_anticanonical(full_flag_variety(TypeC{3}))
-    @test det_tangent_is_anticanonical(full_flag_variety(TypeC{4}))
+    @test det_tangent_is_anticanonical(partial_flag_variety(TypeC(4), [2, 4]))
+    @test det_tangent_is_anticanonical(partial_flag_variety(TypeC(4), [1, 3]))
+    @test det_tangent_is_anticanonical(full_flag_variety(TypeC(3)))
+    @test det_tangent_is_anticanonical(full_flag_variety(TypeC(4)))
     @test det_tangent_is_anticanonical(quadric(4))
     @test det_tangent_is_anticanonical(quadric(6))
     @test det_tangent_is_anticanonical(quadric(8))
@@ -751,10 +750,10 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test det_tangent_is_anticanonical(OGr(4, 8))
     @test det_tangent_is_anticanonical(OGr(2, 8))
     @test det_tangent_is_anticanonical(OGr(3, 8))
-    @test det_tangent_is_anticanonical(partial_flag_variety(TypeD{5}, [2, 4]))
-    @test det_tangent_is_anticanonical(partial_flag_variety(TypeD{5}, [1, 5]))
-    @test det_tangent_is_anticanonical(full_flag_variety(TypeD{4}))
-    @test det_tangent_is_anticanonical(full_flag_variety(TypeD{5}))
+    @test det_tangent_is_anticanonical(partial_flag_variety(TypeD(5), [2, 4]))
+    @test det_tangent_is_anticanonical(partial_flag_variety(TypeD(5), [1, 5]))
+    @test det_tangent_is_anticanonical(full_flag_variety(TypeD(4)))
+    @test det_tangent_is_anticanonical(full_flag_variety(TypeD(5)))
     @test det_tangent_is_anticanonical(adjoint_variety(TypeG2))
     @test det_tangent_is_anticanonical(coadjoint_variety(TypeG2))
     @test det_tangent_is_anticanonical(full_flag_variety(TypeG2))
@@ -762,11 +761,11 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test det_tangent_is_anticanonical(coadjoint_variety(TypeF4))
     @test det_tangent_is_anticanonical(partial_flag_variety(TypeF4, [1, 3]))
     @test det_tangent_is_anticanonical(cayley_plane())
-    @test det_tangent_is_anticanonical(partial_flag_variety(TypeE{6}, 2))
-    @test det_tangent_is_anticanonical(partial_flag_variety(TypeE{6}, [1, 3]))
+    @test det_tangent_is_anticanonical(partial_flag_variety(TypeE(6), 2))
+    @test det_tangent_is_anticanonical(partial_flag_variety(TypeE(6), [1, 3]))
     @test det_tangent_is_anticanonical(freudenthal_variety())
-    @test det_tangent_is_anticanonical(partial_flag_variety(TypeE{7}, 1))
-    @test det_tangent_is_anticanonical(partial_flag_variety(TypeE{8}, 8))
+    @test det_tangent_is_anticanonical(partial_flag_variety(TypeE(7), 1))
+    @test det_tangent_is_anticanonical(partial_flag_variety(TypeE(8), 8))
   end
 
   @testset "Canonical and anticanonical bundles" begin
@@ -821,8 +820,8 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test fano_index(freudenthal_variety()) == 18
 
     # Picard rank > 1: fano_index is gcd of anticanonical degrees
-    @test fano_index(partial_flag_variety(TypeA{3}, (1, 3))) ==
-      gcd(anticanonical_degrees(partial_flag_variety(TypeA{3}, (1, 3)))...)
+    @test fano_index(partial_flag_variety(TypeA(3), (1, 3))) ==
+      gcd(anticanonical_degrees(partial_flag_variety(TypeA(3), (1, 3)))...)
   end
 
   @testset "Fano index: zero loci" begin
@@ -841,7 +840,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test fano_index(zero_locus(E5)) == fano_index(X5) - 4
 
     # Throws for Picard rank > 1 ambient
-    X_flag = partial_flag_variety(TypeA{3}, (1, 3))
+    X_flag = partial_flag_variety(TypeA(3), (1, 3))
     E_flag = structure_sheaf(X_flag)
     @test_throws ArgumentError fano_index(zero_locus(E_flag))
   end
@@ -1071,7 +1070,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     V = adjoint_variety(TypeG2)
     @test dimension(V) == 5
 
-    V = adjoint_variety(TypeB{3})
+    V = adjoint_variety(TypeB(3))
     @test dimension(V) == 7
   end
 
@@ -1079,7 +1078,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     V = coadjoint_variety(TypeG2)
     @test dimension(V) == 5
 
-    V = coadjoint_variety(TypeB{3})
+    V = coadjoint_variety(TypeB(3))
     @test dimension(V) == 5
   end
 
@@ -1108,10 +1107,10 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
   @testset "Consistency: dim = #nonparabolic roots" begin
     for (DT, marks) in [
-      (TypeA{4}, (2,)),
-      (TypeB{3}, (1,)),
-      (TypeD{5}, (5,)),
-      (TypeE{6}, (1,)),
+      (TypeA(4), (2,)),
+      (TypeB(3), (1,)),
+      (TypeD(5), (5,)),
+      (TypeE(6), (1,)),
       (TypeG2, (1,)),
     ]
       MDT = mdt(DT, marks)
@@ -1122,11 +1121,11 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
   @testset "Consistency: χ = sum(betti)" begin
     for (DT, marks) in [
-      (TypeA{3}, (2,)),
-      (TypeA{4}, (1,)),
-      (TypeB{3}, (1,)),
-      (TypeD{5}, (5,)),
-      (TypeE{6}, (1,)),
+      (TypeA(3), (2,)),
+      (TypeA(4), (1,)),
+      (TypeB(3), (1,)),
+      (TypeD(5), (5,)),
+      (TypeE(6), (1,)),
     ]
       X = partial_flag_variety(DT, marks)
       @test euler_characteristic(X) == sum(betti_numbers(X))
@@ -1135,9 +1134,9 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
   @testset "Consistency: rank(T) = dim(X)" begin
     for (DT, marks) in [
-      (TypeA{3}, (2,)),
-      (TypeA{4}, (1,)),
-      (TypeB{3}, (1,)),
+      (TypeA(3), (2,)),
+      (TypeA(4), (1,)),
+      (TypeB(3), (1,)),
     ]
       X = partial_flag_variety(DT, marks)
       @test Int(rank(tangent_bundle(X))) == dimension(X)
@@ -1152,21 +1151,21 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # the entries are nodes of the ambient diagram, in the Bourbaki order of the Levi
 
     # A4/P2: unmarked nodes (1,3,4) already sit in canonical A1 x A2 order
-    @test collect(levi_permutation(mdt(TypeA{4}, (2,)))) == [1, 3, 4]
+    @test collect(levi_permutation(mdt(TypeA(4), (2,)))) == [1, 3, 4]
 
     # D4/P1: unmarked nodes (2,3,4) of D4 form an A3 sub-diagram whose middle node
     # is the former branch node 2, so the path runs 3 - 2 - 4
-    @test collect(levi_permutation(mdt(TypeD{4}, (1,)))) == [3, 2, 4]
+    @test collect(levi_permutation(mdt(TypeD(4), (1,)))) == [3, 2, 4]
 
     # B3/P1: unmarked nodes (2,3) form a B2 sub-diagram in the natural order
-    @test collect(levi_permutation(mdt(TypeB{3}, (1,)))) == [2, 3]
+    @test collect(levi_permutation(mdt(TypeB(3), (1,)))) == [2, 3]
 
     # G2/P1: unmarked node (2) → trivial A1 sub-diagram
     @test collect(levi_permutation(mdt(TypeG2, (1,)))) == [2]
 
     # the ordering always lists exactly the unmarked nodes
     for (DT, marked) in
-        [(TypeA{4}, (2,)), (TypeD{6}, (3,)), (TypeE{6}, (2, 4)), (TypeF4, (2,))]
+        [(TypeA(4), (2,)), (TypeD(6), (3,)), (TypeE(6), (2, 4)), (TypeF4, (2,))]
       m = mdt(DT, marked)
       @test sort(collect(levi_permutation(m))) == sort(collect(unmarked_nodes(m)))
     end
@@ -1177,9 +1176,9 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   # ═══════════════════════════════════════════════════════════════════════════
 
   @testset "IrrepLevi round-trip: D types" begin
-    MDT = mdt(TypeD{4}, (1,))
+    MDT = mdt(TypeD(4), (1,))
     for i in 1:4
-      ω = fundamental_weight(TypeD{4}, i)
+      ω = fundamental_weight(TypeD(4), i)
       rep = IrrepLevi(MDT, ω)
       @test to_ambient_weight(MDT, rep) == ω
     end
@@ -1198,7 +1197,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test !occursin("ω6", s)
 
     # D4/P1: tangent bundle should show ω2 (ambient D4 node 2)
-    X_D4 = partial_flag_variety(TypeD{4}, (1,))
+    X_D4 = partial_flag_variety(TypeD(4), (1,))
     T_D4 = tangent_bundle(X_D4)
     s_D4 = sprint(show, T_D4)
     @test occursin("ω2", s_D4)
@@ -1252,7 +1251,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
   @testset "Exterior power ranks: B/C/D/G types" begin
     # B3/P1, dim=5: ranks = binomial(5, k)
-    T_B3 = tangent_bundle(partial_flag_variety(TypeB{3}, (1,)))
+    T_B3 = tangent_bundle(partial_flag_variety(TypeB(3), (1,)))
     @test rank(exterior_power(T_B3, 1)) == 5
     @test rank(exterior_power(T_B3, 2)) == 10
     @test rank(exterior_power(T_B3, 3)) == 10
@@ -1260,7 +1259,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test rank(exterior_power(T_B3, 5)) == 1
 
     # D4/P1, dim=6: ranks = binomial(6, k)
-    T_D4 = tangent_bundle(partial_flag_variety(TypeD{4}, (1,)))
+    T_D4 = tangent_bundle(partial_flag_variety(TypeD(4), (1,)))
     @test rank(exterior_power(T_D4, 1)) == 6
     @test rank(exterior_power(T_D4, 2)) == 15
     @test rank(exterior_power(T_D4, 3)) == 20
@@ -1273,7 +1272,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test rank(exterior_power(T_G2, 5)) == 1
 
     # C3/P1, dim=5: ranks = binomial(5, k)
-    T_C3 = tangent_bundle(partial_flag_variety(TypeC{3}, (1,)))
+    T_C3 = tangent_bundle(partial_flag_variety(TypeC(3), (1,)))
     @test rank(exterior_power(T_C3, 1)) == 5
     @test rank(exterior_power(T_C3, 2)) == 10
     @test rank(exterior_power(T_C3, 5)) == 1
@@ -1303,7 +1302,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   end
 
   @testset "H⁰(∧ᵏT): B-types" begin
-    T = tangent_bundle(partial_flag_variety(TypeB{3}, (1,)))
+    T = tangent_bundle(partial_flag_variety(TypeB(3), (1,)))
     @test cohomology(exterior_power(T, 1))[0] == 21
     @test cohomology(exterior_power(T, 2))[0] == 189
     @test cohomology(exterior_power(T, 3))[0] == 616
@@ -1312,7 +1311,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   end
 
   @testset "H⁰(∧ᵏT): C-types" begin
-    T = tangent_bundle(partial_flag_variety(TypeC{3}, (1,)))
+    T = tangent_bundle(partial_flag_variety(TypeC(3), (1,)))
     @test cohomology(exterior_power(T, 1))[0] == 35
     @test cohomology(exterior_power(T, 2))[0] == 280
     @test cohomology(exterior_power(T, 3))[0] == 840
@@ -1321,7 +1320,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   end
 
   @testset "H⁰(∧ᵏT): D-types" begin
-    T = tangent_bundle(partial_flag_variety(TypeD{4}, (1,)))
+    T = tangent_bundle(partial_flag_variety(TypeD(4), (1,)))
     @test cohomology(exterior_power(T, 1))[0] == 28
     @test cohomology(exterior_power(T, 2))[0] == 350
     @test cohomology(exterior_power(T, 3))[0] == 1680
@@ -1362,7 +1361,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
   @testset "Integer widening" begin
     # BigInt nodes (vector form accepts <:Integer)
-    X_big = partial_flag_variety(TypeA{4}, [BigInt(2)])
+    X_big = partial_flag_variety(TypeA(4), [BigInt(2)])
     @test dimension(X_big) == 6
 
     # Int32 degree for line_bundle
@@ -1371,7 +1370,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test rank(L) == 1
 
     # Vector of BigInt for line_bundle
-    X2 = partial_flag_variety(TypeA{3}, (1, 3))
+    X2 = partial_flag_variety(TypeA(3), (1, 3))
     L2 = line_bundle(X2, BigInt[1, 2])
     @test rank(L2) == 1
   end
@@ -1410,7 +1409,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test rank(F2) == 3
 
     # Full flag: more steps
-    X3 = full_flag_variety(TypeA{3})
+    X3 = full_flag_variety(TypeA(3))
     F3 = filtered_tangent_bundle(X3)
     @test n_filtration_steps(F3) >= 2
     @test rank(F3) == dimension(X3)
@@ -1520,14 +1519,14 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # The two-marked spinorial D_n/P_{n-1, n} also works (gives the natural
     # (n-1)-isotropic / unique containing max-isotropic flag).
     @test rank.(
-      tautological_bundles(partial_flag_variety(TypeD{4}, (3, 4)))
+      tautological_bundles(partial_flag_variety(TypeD(4), (3, 4)))
     ) == [3, 1]
     @test rank.(
-      universal_subbundles(partial_flag_variety(TypeD{4}, (3, 4)))
+      universal_subbundles(partial_flag_variety(TypeD(4), (3, 4)))
     ) == [3, 4]
     # Multi-step isotropic with D spinor-boundary at the last node.
     @test rank.(
-      tautological_bundles(partial_flag_variety(TypeD{4}, (1, 3)))
+      tautological_bundles(partial_flag_variety(TypeD(4), (1, 3)))
     ) == [1, 3]    # m_2 = n-1, fix used: ω_n - ω_{n-1}
     # universal_subbundle(X, 2) on a B/C/D generalized Grassmannian returns U^⊥.
     @test rank(universal_subbundle(OGr(3, 9), 2)) == 6    # n-k = 9-3 = 6
@@ -1566,18 +1565,18 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test rank.(universal_subbundles(OGr(3, 7))) == [3, 4]
     # Multi-step B partial flags.
     @test rank.(tautological_bundles(
-      partial_flag_variety(TypeB{3}, (1, 2))
+      partial_flag_variety(TypeB(3), (1, 2))
     )) == [1, 1]
     @test rank.(universal_subbundles(
-      partial_flag_variety(TypeB{3}, (1, 2))
+      partial_flag_variety(TypeB(3), (1, 2))
     )) == [1, 2]
     @test rank.(universal_subbundles(
-      partial_flag_variety(TypeB{3}, (2, 3))     # last marked at R
+      partial_flag_variety(TypeB(3), (2, 3))     # last marked at R
     )) == [2, 3]
     # Full isotropic flag in B.
     @test rank.(
       universal_subbundles(
-        partial_flag_variety(TypeB{4}, (1, 2, 3, 4))
+        partial_flag_variety(TypeB(4), (1, 2, 3, 4))
       ),
     ) == [1, 2, 3, 4]
 
@@ -1588,13 +1587,13 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test rank.(universal_subbundles(SGr(3, 6))) == [3, 3]    #   ⇒ U^⊥ = U
     # Multi-step C partial flags.
     @test rank.(universal_subbundles(
-      partial_flag_variety(TypeC{3}, (1, 2))
+      partial_flag_variety(TypeC(3), (1, 2))
     )) == [1, 2]
     @test rank.(universal_subbundles(
-      partial_flag_variety(TypeC{3}, (2, 3))     # last marked at R (Lagrangian step)
+      partial_flag_variety(TypeC(3), (2, 3))     # last marked at R (Lagrangian step)
     )) == [2, 3]
     @test rank.(universal_subbundles(
-      partial_flag_variety(TypeC{4}, (1, 2, 3))
+      partial_flag_variety(TypeC(4), (1, 2, 3))
     )) == [1, 2, 3]
 
     # --- Type D (even orthogonal) ---
@@ -1607,64 +1606,64 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test rank.(tautological_bundles(OGr(4, 8))) == [4, 0]    # D_4/P_4 (+ family)
     # Multi-step D, no spinor node:
     @test rank.(universal_subbundles(
-      partial_flag_variety(TypeD{4}, (1, 2))
+      partial_flag_variety(TypeD(4), (1, 2))
     )) == [1, 2]
     # Multi-step D, last marked = n-1 (the "minus" spinor): U_{n-1} has rank n.
     # The Bourbaki-Plate-IV correction ω_n - ω_{n-1} = L_n is required here;
     # the type-A formula ω_{m-1} - ω_m would give the wrong rank.
     @test rank.(tautological_bundles(
-      partial_flag_variety(TypeD{4}, (1, 3))
+      partial_flag_variety(TypeD(4), (1, 3))
     )) == [1, 3]
     @test rank.(universal_subbundles(
-      partial_flag_variety(TypeD{4}, (1, 3))
+      partial_flag_variety(TypeD(4), (1, 3))
     )) == [1, 4]
     # Multi-step D, last marked = n: U_n is max isotropic ("+" family).
     @test rank.(universal_subbundles(
-      partial_flag_variety(TypeD{4}, (1, 4))
+      partial_flag_variety(TypeD(4), (1, 4))
     )) == [1, 4]
     @test rank.(universal_subbundles(
-      partial_flag_variety(TypeD{4}, (2, 3))
+      partial_flag_variety(TypeD(4), (2, 3))
     )) == [2, 4]
     @test rank.(universal_subbundles(
-      partial_flag_variety(TypeD{4}, (2, 4))
+      partial_flag_variety(TypeD(4), (2, 4))
     )) == [2, 4]
     # Two-marked spinorial D_n/P_{n-1, n} (= the (n-1)-isotropic Grassmannian,
     # Picard rank 2). U_{n-1} has rank n-1 here (genuine (n-1)-isotropic) and
     # U_n the unique containing max isotropic of rank n.
     @test rank.(tautological_bundles(
-      partial_flag_variety(TypeD{4}, (3, 4))
+      partial_flag_variety(TypeD(4), (3, 4))
     )) == [3, 1]
     @test rank.(universal_subbundles(
-      partial_flag_variety(TypeD{4}, (3, 4))
+      partial_flag_variety(TypeD(4), (3, 4))
     )) == [3, 4]
     # 3-step D partial flag, last at n-1 (spinor).
     @test rank.(universal_subbundles(
-      partial_flag_variety(TypeD{5}, (1, 3, 4))
+      partial_flag_variety(TypeD(5), (1, 3, 4))
     )) == [1, 3, 5]
     # 3-step D partial flag, last at n.
     @test rank.(universal_subbundles(
-      partial_flag_variety(TypeD{5}, (1, 3, 5))
+      partial_flag_variety(TypeD(5), (1, 3, 5))
     )) == [1, 3, 5]
 
     # --- universal_subbundle(X, i): index dispatch ---
     @test rank(universal_subbundle(OGr(2, 7), 2)) == 5         # B_3/P_2: U^⊥
     @test rank(universal_subbundle(OGr(2, 8), 2)) == 6         # D_4/P_2: U^⊥
     @test rank(universal_subbundle(
-      partial_flag_variety(TypeD{4}, (1, 3)), 2
+      partial_flag_variety(TypeD(4), (1, 3)), 2
     )) == 4                                                            # spinor step
     @test_throws ArgumentError universal_subbundle(OGr(2, 7), 3)       # only 2 slots
 
     # --- Sanity: subs[k] always == sum of taut piece ranks (telescoping) ---
     for X in (
       OGr(2, 7), OGr(3, 7),
-      partial_flag_variety(TypeB{3}, (1, 2)),
-      partial_flag_variety(TypeB{4}, (1, 2, 3)),
+      partial_flag_variety(TypeB(3), (1, 2)),
+      partial_flag_variety(TypeB(4), (1, 2, 3)),
       SGr(2, 6),
-      partial_flag_variety(TypeC{3}, (1, 2)),
-      partial_flag_variety(TypeD{4}, (1, 2)),
-      partial_flag_variety(TypeD{4}, (1, 3)),
-      partial_flag_variety(TypeD{4}, (3, 4)),
-      partial_flag_variety(TypeD{5}, (1, 3, 4)),
+      partial_flag_variety(TypeC(3), (1, 2)),
+      partial_flag_variety(TypeD(4), (1, 2)),
+      partial_flag_variety(TypeD(4), (1, 3)),
+      partial_flag_variety(TypeD(4), (3, 4)),
+      partial_flag_variety(TypeD(5), (1, 3, 4)),
     )
       taut = tautological_bundles(X)
       subs = universal_subbundles(X)
@@ -1674,21 +1673,21 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
   @testset "is_exceptional_type" begin
     # Simple exceptional types
-    @test is_exceptional_type(TypeE{6})
-    @test is_exceptional_type(TypeE{7})
-    @test is_exceptional_type(TypeE{8})
+    @test is_exceptional_type(TypeE(6))
+    @test is_exceptional_type(TypeE(7))
+    @test is_exceptional_type(TypeE(8))
     @test is_exceptional_type(TypeF4)
     @test is_exceptional_type(TypeG2)
 
     # Simple classical types (negative cases)
-    @test !is_exceptional_type(TypeA{4})
-    @test !is_exceptional_type(TypeB{4})
-    @test !is_exceptional_type(TypeC{4})
-    @test !is_exceptional_type(TypeD{4})
+    @test !is_exceptional_type(TypeA(4))
+    @test !is_exceptional_type(TypeB(4))
+    @test !is_exceptional_type(TypeC(4))
+    @test !is_exceptional_type(TypeD(4))
 
     # Product types
-    @test is_exceptional_type(ProductDynkinType{Tuple{TypeA{3},TypeG2}})
-    @test !is_exceptional_type(ProductDynkinType{Tuple{TypeA{3},TypeB{4}}})
+    @test is_exceptional_type(ProductDynkinType(TypeA(3), TypeG2))
+    @test !is_exceptional_type(ProductDynkinType(TypeA(3), TypeB(4)))
 
     # Variety level
     @test is_exceptional_type(partial_flag_variety("E6", 2))
@@ -1916,26 +1915,26 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # (Demazure), so h^0(T) = dim 𝔤.
 
     # Type A: the filtration degenerates → entries determined and correct.
-    @test hochschild_cohomology(full_flag_variety(TypeA{2}))[1, 0] == 8   # dim 𝔰𝔩₃
-    @test hochschild_cohomology(full_flag_variety(TypeA{3}))[1, 0] == 15  # dim 𝔰𝔩₄
+    @test hochschild_cohomology(full_flag_variety(TypeA(2)))[1, 0] == 8   # dim 𝔰𝔩₃
+    @test hochschild_cohomology(full_flag_variety(TypeA(3)))[1, 0] == 15  # dim 𝔰𝔩₄
 
     # Non-simply-laced full flags: the graded (E₁) shortcut overcounts h^0(T)
     # — 15 for B₂, 21 for G₂ — while the true value is dim 𝔤 (10, 14).  Rather
     # than reporting the wrong integer, hochschild_cohomology now leaves the
     # entry symbolic (determined only up to undetermined differential ranks).
-    for X in (full_flag_variety(TypeB{2}), full_flag_variety(TypeG2))
+    for X in (full_flag_variety(TypeB(2)), full_flag_variety(TypeG2))
       @test !is_determined(hochschild_cohomology(X)[1, 0])
     end
 
     # The graded shortcut still overcounts (hence it is not the default):
-    let X = full_flag_variety(TypeB{2})
+    let X = full_flag_variety(TypeB(2))
       @test cohomology(exterior_power(tangent_bundle(X), 1))[0] == 15
     end
 
     # χ is exact regardless (the alternating sum kills the differential ranks):
     @test is_determined(
       AffineExpr(0) +
-      euler_characteristic(hochschild_cohomology(full_flag_variety(TypeB{2}))),
+      euler_characteristic(hochschild_cohomology(full_flag_variety(TypeB(2)))),
     )
   end
 
@@ -2275,7 +2274,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test twist(line_bundle(Y, [1, 0]), [0, 1]) == line_bundle(Y, [1, 1])
     @test_throws ArgumentError twist(M, 3)
 
-    full_flag = full_flag_variety(TypeA{2})
+    full_flag = full_flag_variety(TypeA(2))
     filtered = filtered_tangent_bundle(full_flag)
     @test rank(tensor_product(filtered, filtered)) == rank(filtered)^2
     @test det(filtered) == reduce(tensor_product, det.(graded_pieces(filtered)))
@@ -2287,7 +2286,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test twist(filtered, [1, 0]) ==
       tensor_product(filtered, line_bundle(full_flag, [1, 0]))
     @test_throws ArgumentError tensor_product(
-      filtered, filtered_tangent_bundle(full_flag_variety(TypeB{2}))
+      filtered, filtered_tangent_bundle(full_flag_variety(TypeB(2)))
     )
 
     A = line_bundle(full_flag, [1, 0])
@@ -2920,7 +2919,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # reproduce the collection), rather than silently returning a wrong answer.
     for X in (SGr(1, 4), OGr(2, 5), OGr(2, 6), OGr(3, 6))  # C₂/P₁, B₂/P₂, D₃/P₂,₃
       @test is_projective_space(X)                # genuinely a ℙⁿ ...
-      @test !(dynkin_type(X) <: TypeA)            # ... but not in type A
+      @test !Semisimple.isfam(dynkin_type(X), 'A')            # ... but not in type A
       @test_throws ArgumentError beilinson_collection(X)
       @test_throws ArgumentError beilinson_collection_dual(X)
     end
@@ -3634,7 +3633,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # as a positive dimension, even when H¹ of the normal bundle vanishes.
     X = SGr(2, 8)
     E =
-      CompletelyReducibleBundle(X, fundamental_weight(TypeC{4}, 4)) ⊕
+      CompletelyReducibleBundle(X, fundamental_weight(TypeC(4), 4)) ⊕
       dual(universal_subbundle(X))
     @test is_locally_complete(zero_locus(E)) === missing
 
@@ -3656,7 +3655,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # G/P is rigid even when the filtered cohomology solver cannot determine
     # H¹(T_X). The rank-zero case must bypass that solver.
     @test is_locally_complete(zero_locus(zero_bundle(projective_space(2)))) === true
-    for X in (full_flag_variety(TypeB{2}), full_flag_variety(TypeG2))
+    for X in (full_flag_variety(TypeB(2)), full_flag_variety(TypeG2))
       @test is_locally_complete(zero_locus(zero_bundle(X))) === true
     end
   end
@@ -3722,16 +3721,16 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test_throws ArgumentError pullback(X, structure_sheaf(D))
     @test_throws ArgumentError pushforward(D, structure_sheaf(X))
     @test_throws ArgumentError pullback(
-      partial_flag_variety(TypeA{3}, (1, 2)),
-      structure_sheaf(partial_flag_variety(TypeA{3}, (3,))),
+      partial_flag_variety(TypeA(3), (1, 2)),
+      structure_sheaf(partial_flag_variety(TypeA(3), (3,))),
     )
 
     # Different ambient groups.
     @test_throws ArgumentError pullback(
-      full_flag_variety(TypeB{2}), structure_sheaf(Gr(2, 4))
+      full_flag_variety(TypeB(2)), structure_sheaf(Gr(2, 4))
     )
     @test_throws ArgumentError pushforward(
-      Gr(2, 4), structure_sheaf(full_flag_variety(TypeB{2}))
+      Gr(2, 4), structure_sheaf(full_flag_variety(TypeB(2)))
     )
   end
 
@@ -3761,7 +3760,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test rank.(graded_pieces(F)) == [4, 4, 1]
     @test rank(F) == dimension(Gr(3, 6))
 
-    G = pullback(full_flag_variety(TypeA{4}), tangent_bundle(Gr(2, 5)))
+    G = pullback(full_flag_variety(TypeA(4)), tangent_bundle(Gr(2, 5)))
     @test length.(components.(graded_pieces(G))) == [1, 2, 2, 1]
     @test rank(G) == dimension(Gr(2, 5))
   end
@@ -3771,9 +3770,9 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # is the last one, so `graded_pieces` runs from subbundle to quotient.
     for (X, D) in [
       (Gr(3, 6), flag_variety(6, [1, 3])),
-      (Gr(2, 5), full_flag_variety(TypeA{4})),
-      (partial_flag_variety(TypeB{3}, (3,)), full_flag_variety(TypeB{3})),
-      (partial_flag_variety(TypeC{3}, (2,)), partial_flag_variety(TypeC{3}, (1, 2))),
+      (Gr(2, 5), full_flag_variety(TypeA(4))),
+      (partial_flag_variety(TypeB(3), (3,)), full_flag_variety(TypeB(3))),
+      (partial_flag_variety(TypeC(3), (2,)), partial_flag_variety(TypeC(3), (1, 2))),
     ]
       E = universal_subbundle(X)
       F = pullback(D, E)
@@ -3793,7 +3792,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test n_filtration_steps(F) == 1
     @test picard_degrees(total_bundle(F)) == [0, 3]
 
-    F2 = pullback(partial_flag_variety(TypeB{3}, (1, 2, 3)), line_bundle(quadric(5), 2))
+    F2 = pullback(partial_flag_variety(TypeB(3), (1, 2, 3)), line_bundle(quadric(5), 2))
     @test rank(F2) == 1
     @test picard_degrees(total_bundle(F2)) == [2, 0, 0]
 
@@ -3808,7 +3807,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
     # Source with a torus Levi: every node marked, so there is no Levi diagram
     # to branch along.  This can only be the identity, since I ⊆ J.
-    for B in [projective_space(1), full_flag_variety(TypeA{2}), full_flag_variety(TypeB{2})]
+    for B in [projective_space(1), full_flag_variety(TypeA(2)), full_flag_variety(TypeB(2))]
       F = pullback(B, structure_sheaf(B))
       @test n_filtration_steps(F) == 1
       @test only(graded_pieces(F)) == structure_sheaf(B)
@@ -3836,7 +3835,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # Pullback is exact, so a filtered bundle pulls back piece by piece and the
     # filtrations concatenate.
     X, D = Gr(2, 4), flag_variety(4, [1, 2])
-    F = pullback(full_flag_variety(TypeA{3}), pullback(D, universal_subbundle(X)))
+    F = pullback(full_flag_variety(TypeA(3)), pullback(D, universal_subbundle(X)))
     @test F isa FilteredBundle
     @test rank.(graded_pieces(F)) == [1, 1]
     @test rank(F) == rank(universal_subbundle(X))
@@ -3844,7 +3843,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # A producer of filtered bundles feeds straight in.
     Q = universal_quotient_bundle(OGr(2, 7))
     @test Q isa FilteredBundle
-    FQ = pullback(partial_flag_variety(TypeB{3}, (1, 2)), Q)
+    FQ = pullback(partial_flag_variety(TypeB(3), (1, 2)), Q)
     @test rank(FQ) == rank(Q)
     @test n_filtration_steps(FQ) >= n_filtration_steps(Q)
 
@@ -3893,12 +3892,12 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # q^*E has the same fibre dimension as E, and Rq_*O_D = O_X gives
     # χ(D, q^*E) = χ(X, E); χ is additive over the graded pieces.
     for (DT, I, J) in [
-      (TypeA{3}, (2,), (1, 2)),
-      (TypeA{4}, (1, 3), (1, 2, 3)),
-      (TypeA{4}, (), (2,)),
-      (TypeB{3}, (2,), (1, 2, 3)),
-      (TypeC{3}, (1,), (1, 3)),
-      (TypeD{4}, (2,), (2, 3, 4)),
+      (TypeA(3), (2,), (1, 2)),
+      (TypeA(4), (1, 3), (1, 2, 3)),
+      (TypeA(4), (), (2,)),
+      (TypeB(3), (2,), (1, 2, 3)),
+      (TypeC(3), (1,), (1, 3)),
+      (TypeD(4), (2,), (2, 3, 4)),
       (TypeG2, (1,), (1, 2)),
       (TypeF4, (4,), (1, 4)),
     ]
@@ -3959,14 +3958,14 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     for (X, D, E) in [
       (Gr(3, 6), flag_variety(6, [1, 3]), universal_subbundle(Gr(3, 6))),
       (Gr(2, 4), flag_variety(4, [1, 2]), universal_subbundle(Gr(2, 4))),
-      (Gr(2, 4), full_flag_variety(TypeA{3}), line_bundle(Gr(2, 4), 2)),
+      (Gr(2, 4), full_flag_variety(TypeA(3)), line_bundle(Gr(2, 4), 2)),
       # Spread over more than one degree: R⁰ and R¹ have ranks 9 and 3 here.
       (Gr(3, 6), flag_variety(6, [1, 3]),
         symmetric_power(dual(universal_subbundle(Gr(3, 6))), 2)),
       (
-        partial_flag_variety(TypeB{3}, (2,)),
-        full_flag_variety(TypeB{3}),
-        line_bundle(partial_flag_variety(TypeB{3}, (2,)), 2),
+        partial_flag_variety(TypeB(3), (2,)),
+        full_flag_variety(TypeB(3)),
+        line_bundle(partial_flag_variety(TypeB(3), (2,)), 2),
       ),
     ]
       Rq = pushforward(X, total_bundle(pullback(D, E)))
@@ -4033,12 +4032,12 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # Rq_* of an irreducible sits in a single degree d, so the Leray spectral
     # sequence degenerates and H^i(D, E) = H^{i-d}(X, R^d q_* E) exactly.
     for (DT, I, J, coeffs) in [
-      (TypeA{3}, (2,), (1, 2), [-2, 1, 0]),
-      (TypeA{3}, (1,), (1, 2, 3), [1, -3, 1]),
-      (TypeA{4}, (1, 3), (1, 2, 3), [0, -2, 1, 0]),
-      (TypeB{3}, (2,), (1, 2), [-3, 1, 0]),
-      (TypeC{3}, (1,), (1, 3), [1, 0, -4]),
-      (TypeD{4}, (2,), (2, 3), [0, 1, -3, 1]),
+      (TypeA(3), (2,), (1, 2), [-2, 1, 0]),
+      (TypeA(3), (1,), (1, 2, 3), [1, -3, 1]),
+      (TypeA(4), (1, 3), (1, 2, 3), [0, -2, 1, 0]),
+      (TypeB(3), (2,), (1, 2), [-3, 1, 0]),
+      (TypeC(3), (1,), (1, 3), [1, 0, -4]),
+      (TypeD(4), (2,), (2, 3), [0, 1, -3, 1]),
       (TypeG2, (1,), (1, 2), [-1, 2]),
       (TypeF4, (4,), (3, 4), [0, 0, -2, 1]),
     ]
@@ -4106,7 +4105,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test !is_ample_line_bundle(structure_sheaf(X))
     @test !is_ample_line_bundle(line_bundle(X, -1))
     @test !is_ample_line_bundle(universal_subbundle(X))
-    X2 = partial_flag_variety(TypeA{3}, (1, 3))
+    X2 = partial_flag_variety(TypeA(3), (1, 3))
     @test is_ample_line_bundle(line_bundle(X2, [1, 2]))
     @test !is_ample_line_bundle(line_bundle(X2, [1, 0]))
   end
@@ -4208,14 +4207,14 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       @test zerolocus62_label(projective_space(3)) == "30"
       @test zerolocus62_label(Gr(2, 4)) == "31"
       @test zerolocus62_label(Gr(3, 6)) == "53"
-      @test zerolocus62_label(partial_flag_variety(TypeA{3}, (1, 3))) == "34"
+      @test zerolocus62_label(partial_flag_variety(TypeA(3), (1, 3))) == "34"
 
       # B-type
       @test zerolocus62_label(quadric(5)) == "H0"
-      @test zerolocus62_label(full_flag_variety(TypeB{5})) == "JU"
+      @test zerolocus62_label(full_flag_variety(TypeB(5))) == "JU"
 
       # D-type: OGr+(5,10) = D5/P5
-      @test zerolocus62_label(partial_flag_variety(TypeD{5}, 5)) == "iF"
+      @test zerolocus62_label(partial_flag_variety(TypeD(5), 5)) == "iF"
 
       # E-type: E7/P7 (Freudenthal variety)
       @test zerolocus62_label(freudenthal_variety()) == "u11"
@@ -4224,25 +4223,18 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # ─── Product varieties ────────────────────────────────────────────────
     @testset "product varieties" begin
       # P^1 × P^1
-      let DT = ProductDynkinType{Tuple{TypeA{1},TypeA{1}}}
+      let DT = ProductDynkinType(TypeA(1), TypeA(1))
         X = partial_flag_variety(DT, (1, 2))
         @test zerolocus62_label(X) == "11"
       end
 
       # (P^1)^5
-      let DT = ProductDynkinType{
-          Tuple{
-            ProductDynkinType{
-              Tuple{
-                ProductDynkinType{
-                  Tuple{
-                    ProductDynkinType{Tuple{TypeA{1},TypeA{1}}},
-                    TypeA{1}},
-                },
-                TypeA{1}},
-            },
-            TypeA{1}},
-        }
+      let DT = ProductDynkinType(
+          ProductDynkinType(
+            ProductDynkinType(ProductDynkinType(TypeA(1), TypeA(1)),
+              TypeA(1)),
+            TypeA(1)),
+          TypeA(1))
         X = partial_flag_variety(DT, Tuple(1:5))
         @test zerolocus62_label(X) == "11111"
       end
@@ -4273,7 +4265,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       end
 
       # O(1,0) ⊕ O(0,1) on P^1 × P^1
-      let DT = ProductDynkinType{Tuple{TypeA{1},TypeA{1}}}
+      let DT = ProductDynkinType(TypeA(1), TypeA(1))
         X = partial_flag_variety(DT, (1, 2))
         L1 = line_bundle(X, [1, 0])
         L2 = line_bundle(X, [0, 1])
@@ -4282,7 +4274,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       end
 
       # O(1,1) on P^1 × P^1
-      let DT = ProductDynkinType{Tuple{TypeA{1},TypeA{1}}}
+      let DT = ProductDynkinType(TypeA(1), TypeA(1))
         X = partial_flag_variety(DT, (1, 2))
         L = line_bundle(X, [1, 1])
         @test zerolocus62_label(zero_locus(L)) == "11.E"
@@ -4309,8 +4301,8 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
         Gr(2, 4),
         Gr(3, 6),
         quadric(5),
-        partial_flag_variety(TypeA{3}, (1, 3)),
-        partial_flag_variety(TypeD{5}, 5),
+        partial_flag_variety(TypeA(3), (1, 3)),
+        partial_flag_variety(TypeD(5), 5),
         freudenthal_variety(),
       ]
         label = zerolocus62_label(X)

@@ -303,7 +303,7 @@ dual of [`filtered_tangent_bundle`](@ref).
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> F = filtered_cotangent_bundle(full_flag_variety(TypeB{2}));
+julia> F = filtered_cotangent_bundle(full_flag_variety(TypeB(2)));
 
 julia> n_filtration_steps(F)
 3

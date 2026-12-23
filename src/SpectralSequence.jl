@@ -84,7 +84,7 @@ julia> F = filtered_tangent_bundle(SGr(2, 6));
 julia> S = spectral_sequence(F);
 
 julia> E1_page(S)  # H⁰(T) is the adjoint representation, from the top piece
-Dict{Tuple{Int64, Int64}, WeylCharacter{TypeC{3}, 3}} with 1 entry:
+Dict{Tuple{Int64, Int64}, WeylCharacter} with 1 entry:
   (0, 0) => C3(2, 0, 0)
 ```
 """
@@ -92,7 +92,7 @@ function spectral_sequence(F::FilteredBundle)
   DT = dynkin_type(variety(F))
   R = rank(dynkin_type(variety(F)))
   d = dimension(variety(F))
-  E = Dict{Tuple{Int,Int},WeylCharacter{DT,R}}()
+  E = Dict{Tuple{Int,Int},WeylCharacter}()
   for (k, piece) in enumerate(reverse(graded_pieces(F)))
     q = k - 1
     H = cohomology(piece; characters=true)
@@ -119,8 +119,8 @@ The differentials are ``\\mathrm{G}``-equivariant, so they preserve this
 decomposition; any statement proved componentwise (degeneracy, surviving
 dimensions) holds for the full spectral sequence.
 """
-function isotypical_components(S::SpectralSequence{WeylCharacter{DT,R}}) where {DT,R}
-  components = Dict{WeightLatticeElem{DT,R},Dict{Tuple{Int,Int},Int}}()
+function isotypical_components(S::SpectralSequence{WeylCharacter})
+  components = Dict{WeightLatticeElem,Dict{Tuple{Int,Int},Int}}()
   for (pos, char) in S.E1
     for (weight, mult) in char.terms
       get!(components, weight, Dict{Tuple{Int,Int},Int}())[pos] = mult
@@ -168,7 +168,7 @@ function does_E1_degenerate(S::SpectralSequence{Int})
   !any(_has_potential_diff(S, i) for i in diagonals)
 end
 
-function does_E1_degenerate(S::SpectralSequence{<:WeylCharacter})
+function does_E1_degenerate(S::SpectralSequence{WeylCharacter})
   all(does_E1_degenerate, values(isotypical_components(S)))
 end
 

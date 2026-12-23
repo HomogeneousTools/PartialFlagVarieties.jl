@@ -90,7 +90,7 @@ function central_part(rep::IrrepLevi)
 end
 
 function _trivial_semisimple_weight(mdt::MarkedDynkinType)
-  WeightLatticeElem(is_borel(mdt) ? TypeA{1} : levi_type(mdt))
+  WeightLatticeElem(is_borel(mdt) ? TypeA(1) : levi_type(mdt))
 end
 
 function IrrepLevi(mdt::MarkedDynkinType, λ::WeightLatticeElem)
@@ -194,7 +194,7 @@ directly rather than asking [`degree(::IrrepLevi)`](@ref) for a number, which wo
 run the Weyl dimension formula only to learn the answer is nonzero.
 
 The full flag variety needs no special case: there the semisimple part is the
-zero weight of the `TypeA{1}` stand-in, which is dominant.
+zero weight of the `TypeA(1)` stand-in, which is dominant.
 """
 is_p_dominant(rep::IrrepLevi) = is_dominant(semisimple_part(rep))
 

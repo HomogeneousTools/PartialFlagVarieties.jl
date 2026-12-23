@@ -257,7 +257,7 @@ true
 function beilinson_collection(X::PartialFlagVariety)
   is_projective_space(X) || throw(ArgumentError(
     "beilinson_collection requires a projective space ℙⁿ"))
-  dynkin_type(X) <: TypeA || throw(
+  isfam(dynkin_type(X), 'A') || throw(
     ArgumentError(
       "beilinson_collection is only implemented for type-A ℙⁿ; got a non-type-A " *
       "model of projective space (Cₙ/P₁, B₂/P₂, D₃/P₂, or D₃/P₃)"),
@@ -300,7 +300,7 @@ true
 function beilinson_collection_dual(X::PartialFlagVariety)
   is_projective_space(X) || throw(ArgumentError(
     "beilinson_collection_dual requires a projective space ℙⁿ"))
-  dynkin_type(X) <: TypeA || throw(
+  isfam(dynkin_type(X), 'A') || throw(
     ArgumentError(
       "beilinson_collection_dual is only implemented for type-A ℙⁿ; got a " *
       "non-type-A model of projective space (Cₙ/P₁, B₂/P₂, D₃/P₂, or D₃/P₃)"),
@@ -359,14 +359,14 @@ function kapranov_collection(X::PartialFlagVariety)
   n = dimension(X)
   result = CompletelyReducibleBundle[]
 
-  if DT <: TypeB
+  if isfam(DT, 'B')
     # Q^{2m-1}: ⟨O, Σ, O(1), ..., O(n-1)⟩  (n+1 bundles = χ(Q^n))
     push!(result, structure_sheaf(X))
     push!(result, spinor_bundle(X))
     for k in 1:(n - 1)
       push!(result, line_bundle(X, k))
     end
-  elseif DT <: TypeD
+  elseif isfam(DT, 'D')
     # Q^n (n even): ⟨O, Σ⁺, Σ⁻, O(1), ..., O(n-1)⟩  (n+2 bundles = χ(Q^n))
     push!(result, structure_sheaf(X))
     push!(result, spinor_bundle(X, :plus))
@@ -428,7 +428,7 @@ function schur_functor(
 )
   DT = dynkin_type(X)
   marked = marked_nodes(X)
-  DT <: TypeA || throw(ArgumentError(
+  isfam(DT, 'A') || throw(ArgumentError(
     "schur_functor is only implemented for Type A Grassmannians"
   ))
   length(marked) == 1 || throw(
@@ -544,7 +544,7 @@ function kapranov_bundles_grassmannian(
 )
   DT = dynkin_type(X)
   marked = marked_nodes(X)
-  DT <: TypeA || throw(ArgumentError(
+  isfam(DT, 'A') || throw(ArgumentError(
     "kapranov_bundles_grassmannian requires a Type-A Grassmannian"
   ))
   length(marked) == 1 || throw(

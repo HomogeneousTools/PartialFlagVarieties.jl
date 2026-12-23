@@ -52,13 +52,13 @@ reflecting to the dominant chamber), all cohomology vanishes and
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> borel_weil_bott(fundamental_weight(TypeA{2}, 1))
+julia> borel_weil_bott(fundamental_weight(TypeA(2), 1))
 (0, ω1)
 
-julia> borel_weil_bott(fundamental_weight(TypeA{2}, 1) * 0)
+julia> borel_weil_bott(fundamental_weight(TypeA(2), 1) * 0)
 (0, 0)
 
-julia> borel_weil_bott(-weyl_vector(TypeA{2})) === nothing
+julia> borel_weil_bott(-weyl_vector(TypeA(2))) === nothing
 true
 ```
 
@@ -71,18 +71,18 @@ vanishes, while a regular weight lands in a single positive degree:
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> borel_weil_bott(-fundamental_weight(TypeB{2}, 2)) === nothing  # μ = ω₁, singular
+julia> borel_weil_bott(-fundamental_weight(TypeB(2), 2)) === nothing  # μ = ω₁, singular
 true
 
-julia> borel_weil_bott(WeightLatticeElem(TypeB{2}, [1, -4]))          # regular: degree 2
+julia> borel_weil_bott(WeightLatticeElem(TypeB(2), [1, -4]))          # regular: degree 2
 (2, 0)
 ```
 """
-function borel_weil_bott(λ::WeightLatticeElem{DT,R}) where {DT,R}
+function borel_weil_bott(λ::WeightLatticeElem)
   # The absolute statement is the relative one with every node available, so the
   # fold lives in the two-argument method and this adds only the cache.
   get!(_BWB_WEIGHT_CACHE, λ) do
-    borel_weil_bott(λ, 1:R)
+    borel_weil_bott(λ, 1:length(λ.vec))
   end
 end
 
@@ -112,7 +112,7 @@ is ``\\mathrm{W}_S``-invariant and drops out.
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> λ = WeightLatticeElem(TypeA{2}, [-2, 1]);
+julia> λ = WeightLatticeElem(TypeA(2), [-2, 1]);
 
 julia> borel_weil_bott(λ)          # regular for G: one reflection
 (1, 0)
@@ -126,7 +126,7 @@ function borel_weil_bott(λ::WeightLatticeElem, nodes)
   # is four lines and the compile cost sits in Semisimple's `@inline` fold, which
   # specialises regardless.  Measured, annotating it saves no latency and costs
   # throughput on both callers, the cached absolute one included.
-  ρ = weyl_vector(typeof(λ).parameters[1])
+  ρ = weyl_vector(λ.type)
   μ_dom, d = conjugate_dominant_weight_with_length(λ + ρ, nodes)
   any(s -> iszero(coefficients(μ_dom)[s]), nodes) ? nothing : (d, μ_dom - ρ)
 end
@@ -160,7 +160,7 @@ Julia's usual `1:length(H)` convention.
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{4}, (1,));
+julia> X = partial_flag_variety(TypeA(4), (1,));
 
 julia> E = structure_sheaf(X);
 
@@ -242,7 +242,7 @@ function _cohomology_generic(
 )
   Base.@nospecialize sentinel
 
-  DT = typeof(sentinel).parameters[1]
+  DT = sentinel.type
   entries = [WeylCharacter(DT) for _ in 0:d]
   weight_counts = _weight_counts(comps, sentinel)
 
@@ -263,7 +263,7 @@ end
 function _cohomology_single(d::Int, λ::WeightLatticeElem)
   Base.@nospecialize λ
 
-  DT = typeof(λ).parameters[1]
+  DT = λ.type
   entries = [WeylCharacter(DT) for _ in 0:d]
 
   result = borel_weil_bott(λ)
@@ -299,7 +299,7 @@ For each irreducible Levi component ``V_\\lambda`` of ``\\mathcal{E}``:
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{4}, (1,));
+julia> X = partial_flag_variety(TypeA(4), (1,));
 
 julia> cohomology(line_bundle(X, 1))[0]
 5
@@ -338,7 +338,7 @@ Convert character-valued cohomology to dimension-valued.
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{4}, (1,));
+julia> X = partial_flag_variety(TypeA(4), (1,));
 
 julia> H = cohomology(line_bundle(X, 1); characters=true);
 
@@ -462,7 +462,7 @@ Compute the Euler characteristic ``\\chi(\\mathcal{E}) = \\sum_i (-1)^i \\dim \\
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{4}, (1,));
+julia> X = partial_flag_variety(TypeA(4), (1,));
 
 julia> H = cohomology(line_bundle(X, 1));
 
@@ -545,7 +545,7 @@ applies the Borel–Weil–Bott theorem, and accumulates
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{4}, (1,));
+julia> X = partial_flag_variety(TypeA(4), (1,));
 
 julia> euler_characteristic(structure_sheaf(X))
 1

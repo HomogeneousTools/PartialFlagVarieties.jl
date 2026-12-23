@@ -41,7 +41,7 @@ julia> euler_characteristic(V)
 function Gr(k::Integer, n::Integer)
   k, n = Int(k), Int(n)
   1 <= k <= n - 1 || throw(ArgumentError("Gr($k, $n): need 1 ≤ k ≤ n-1"))
-  DT = TypeA{n - 1}
+  DT = TypeA(n - 1)
   return partial_flag_variety(DT, (k,), "Gr($k, $n)")
 end
 
@@ -91,7 +91,7 @@ julia> betti_numbers(V)
 function projective_space(n::Integer)
   n = Int(n)
   n >= 1 || throw(ArgumentError("projective_space($n): need n ≥ 1"))
-  DT = TypeA{n}
+  DT = TypeA(n)
   return partial_flag_variety(DT, (1,), "ℙ$n")
 end
 
@@ -125,7 +125,7 @@ function flag_variety(n::Integer, dimensions::Vector{<:Integer})
   allunique(dimensions) ||
     throw(ArgumentError("flag_variety($n, $dimensions): dimensions must be distinct"))
   flag = join(dimensions, ",")
-  return partial_flag_variety(TypeA{n - 1}, Tuple(Int.(dimensions)), "Fl($(flag); $n)")
+  return partial_flag_variety(TypeA(n - 1), Tuple(Int.(dimensions)), "Fl($(flag); $n)")
 end
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -166,12 +166,12 @@ function OGr(k::Integer, n::Integer)
   if isodd(n)
     m = (n - 1) ÷ 2
     1 <= k <= m || throw(ArgumentError("OGr($k, $n): need k ≤ $m for B$m"))
-    DT = TypeB{m}
+    DT = TypeB(m)
     return partial_flag_variety(DT, (k,), "OGr($k, $n)")
   else
     m = n ÷ 2
     1 <= k <= m || throw(ArgumentError("OGr($k, $n): need k ≤ $m for D$m"))
-    DT = TypeD{m}
+    DT = TypeD(m)
     return partial_flag_variety(DT, (k,), "OGr($k, $n)")
   end
 end
@@ -199,7 +199,7 @@ function SGr(k::Integer, n::Integer)
   iseven(n) || throw(ArgumentError("SGr($k, $n): n must be even"))
   m = n ÷ 2
   1 <= k <= m || throw(ArgumentError("SGr($k, $n): need 1 ≤ k ≤ $m"))
-  DT = TypeC{m}
+  DT = TypeC(m)
   return partial_flag_variety(DT, (k,), "SGr($k, $n)")
 end
 
@@ -271,15 +271,15 @@ julia> betti_numbers(V)
 function quadric(n::Integer)
   n = Int(n)
   n >= 1 || throw(ArgumentError("quadric($n): need n ≥ 1"))
-  n == 1 && return partial_flag_variety(TypeA{1}, (1,), "Q$n")
+  n == 1 && return partial_flag_variety(TypeA(1), (1,), "Q$n")
   n == 2 &&
-    return partial_flag_variety(ProductDynkinType{Tuple{TypeA{1},TypeA{1}}}, (1, 2), "Q$n")
+    return partial_flag_variety(ProductDynkinType(TypeA(1), TypeA(1)), (1, 2), "Q$n")
   if isodd(n)
     m = (n + 1) ÷ 2
-    return partial_flag_variety(TypeB{m}, (1,), "Q$n")
+    return partial_flag_variety(TypeB(m), (1,), "Q$n")
   else
     m = n ÷ 2 + 1
-    return partial_flag_variety(TypeD{m}, (1,), "Q$n")
+    return partial_flag_variety(TypeD(m), (1,), "Q$n")
   end
 end
 
@@ -307,7 +307,7 @@ julia> euler_characteristic(V)
 ```
 """
 function cayley_plane()
-  return partial_flag_variety(TypeE{6}, (1,), "OP²")
+  return partial_flag_variety(TypeE(6), (1,), "OP²")
 end
 
 """
@@ -329,11 +329,11 @@ julia> euler_characteristic(V)
 ```
 """
 function freudenthal_variety()
-  return partial_flag_variety(TypeE{7}, (7,), "E₇/P₇")
+  return partial_flag_variety(TypeE(7), (7,), "E₇/P₇")
 end
 
 """
-    adjoint_variety(::Type{DT}) -> PartialFlagVariety
+    adjoint_variety(DT::DynkinType) -> PartialFlagVariety
 
 The adjoint variety of a **simple** Dynkin type `DT`, i.e. the projectivisation
 of the minimal nilpotent orbit.
@@ -344,34 +344,37 @@ The marked node is the adjoint node, determined by the highest root of `DT`.
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> V = adjoint_variety(TypeE{6});
+julia> V = adjoint_variety(TypeE(6));
 
 julia> dimension(V)
 21
 ```
 """
-function adjoint_variety(::Type{DT}) where {DT<:SimpleDynkinType}
+function adjoint_variety(DT::DynkinType)
   # Determine the adjoint node
-  DT <: TypeA && return _adjoint_A(DT)
-  DT <: TypeB && return partial_flag_variety(DT, (2,), "Adj($(Semisimple._type_name(DT)))")
-  DT <: TypeC && return partial_flag_variety(DT, (1,), "Adj($(Semisimple._type_name(DT)))")
-  DT <: TypeD && return partial_flag_variety(DT, (2,), "Adj($(Semisimple._type_name(DT)))")
-  DT <: TypeE{6} && return partial_flag_variety(DT, (2,), "Adj(E₆)")
-  DT <: TypeE{7} && return partial_flag_variety(DT, (1,), "Adj(E₇)")
-  DT <: TypeE{8} && return partial_flag_variety(DT, (8,), "Adj(E₈)")
-  DT <: TypeF4 && return partial_flag_variety(DT, (1,), "Adj(F₄)")
-  DT <: TypeG2 && return partial_flag_variety(DT, (2,), "Adj(G₂)")
+  isfam(DT, 'A') && return _adjoint_A(DT)
+  isfam(DT, 'B') &&
+    return partial_flag_variety(DT, (2,), "Adj($(Semisimple._type_name(DT)))")
+  isfam(DT, 'C') &&
+    return partial_flag_variety(DT, (1,), "Adj($(Semisimple._type_name(DT)))")
+  isfam(DT, 'D') &&
+    return partial_flag_variety(DT, (2,), "Adj($(Semisimple._type_name(DT)))")
+  DT == TypeE(6) && return partial_flag_variety(DT, (2,), "Adj(E₆)")
+  DT == TypeE(7) && return partial_flag_variety(DT, (1,), "Adj(E₇)")
+  DT == TypeE(8) && return partial_flag_variety(DT, (8,), "Adj(E₈)")
+  DT == TypeF4 && return partial_flag_variety(DT, (1,), "Adj(F₄)")
+  DT == TypeG2 && return partial_flag_variety(DT, (2,), "Adj(G₂)")
 
   error("Adjoint variety not implemented for $DT")
 end
 
-function _adjoint_A(::Type{DT}) where {DT<:TypeA}
+function _adjoint_A(DT::DynkinType)
   R = rank(DT)
   return partial_flag_variety(DT, (1, R), "Adj($(Semisimple._type_name(DT)))")
 end
 
 """
-    coadjoint_variety(::Type{DT}) -> PartialFlagVariety
+    coadjoint_variety(DT::DynkinType) -> PartialFlagVariety
 
 The coadjoint variety of a **simple** Dynkin type `DT`.
 
@@ -388,19 +391,19 @@ julia> dimension(V)
 5
 ```
 """
-function coadjoint_variety(::Type{DT}) where {DT<:SimpleDynkinType}
-  DT <: TypeA && return _adjoint_A(DT)  # self-dual
-  DT <: TypeB &&
+function coadjoint_variety(DT::DynkinType)
+  isfam(DT, 'A') && return _adjoint_A(DT)  # self-dual
+  isfam(DT, 'B') &&
     return partial_flag_variety(DT, (1,), "Coadj($(Semisimple._type_name(DT)))")
-  DT <: TypeC &&
+  isfam(DT, 'C') &&
     return partial_flag_variety(DT, (2,), "Coadj($(Semisimple._type_name(DT)))")
-  DT <: TypeD &&
+  isfam(DT, 'D') &&
     return partial_flag_variety(DT, (2,), "Coadj($(Semisimple._type_name(DT)))")
-  DT <: TypeE{6} && return partial_flag_variety(DT, (2,), "Coadj(E₆)")
-  DT <: TypeE{7} && return partial_flag_variety(DT, (1,), "Coadj(E₇)")
-  DT <: TypeE{8} && return partial_flag_variety(DT, (8,), "Coadj(E₈)")
-  DT <: TypeF4 && return partial_flag_variety(DT, (4,), "Coadj(F₄)")
-  DT <: TypeG2 && return partial_flag_variety(DT, (1,), "Coadj(G₂)")
+  DT == TypeE(6) && return partial_flag_variety(DT, (2,), "Coadj(E₆)")
+  DT == TypeE(7) && return partial_flag_variety(DT, (1,), "Coadj(E₇)")
+  DT == TypeE(8) && return partial_flag_variety(DT, (8,), "Coadj(E₈)")
+  DT == TypeF4 && return partial_flag_variety(DT, (4,), "Coadj(F₄)")
+  DT == TypeG2 && return partial_flag_variety(DT, (1,), "Coadj(G₂)")
 
   error("Coadjoint variety not implemented for $DT")
 end

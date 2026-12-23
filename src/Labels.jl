@@ -14,20 +14,11 @@ using ZeroLocus62: Factor, encode_label, decode_label
 # ═══════════════════════════════════════════════════════════════════════════════
 
 """
-    _simple_dynkin_family(DT::Type{<:SimpleDynkinType}) -> Char
+    _simple_dynkin_family(DT::DynkinType) -> Char
 
 Return the Dynkin family letter for a simple Dynkin type.
 """
-function _simple_dynkin_family(::Type{DT}) where {DT<:SimpleDynkinType}
-  DT <: TypeA && return 'A'
-  DT <: TypeB && return 'B'
-  DT <: TypeC && return 'C'
-  DT <: TypeD && return 'D'
-  DT <: TypeE && return 'E'
-  DT == TypeF4 && return 'F'
-  DT == TypeG2 && return 'G'
-  error("Unknown simple Dynkin type: $DT")
-end
+_simple_dynkin_family(DT::DynkinType) = first(only(DT.factors))
 
 """
     _mdt_to_factors(mdt::MarkedDynkinType) -> Vector{Factor}
@@ -101,11 +92,11 @@ function _weight_to_summand_row(λ::WeightLatticeElem, factor_ranks::Vector{Int}
 end
 
 """
-    _summand_row_to_weight(row::Vector{Vector{Int}}, DT::DataType) -> WeightLatticeElem
+    _summand_row_to_weight(row::Vector{Vector{Int}}, DT::DynkinType) -> WeightLatticeElem
 
 Concatenate per-factor weight vectors into a single `WeightLatticeElem`.
 """
-function _summand_row_to_weight(row::Vector{Vector{Int}}, DT::DataType)
+function _summand_row_to_weight(row::Vector{Vector{Int}}, DT::DynkinType)
   coeffs = reduce(vcat, row)
   WeightLatticeElem(DT, coeffs)
 end
