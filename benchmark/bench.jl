@@ -227,14 +227,14 @@ function _bench_bott_vanishing_sweep(X, q_max)
 end
 
 # B₃ adjoint (dim 9): sweep q=1..3 → 10×3 = 30 BWB calls
-let X = adjoint_variety(TypeB{3})
+let X = adjoint_variety(TypeB(3))
   _bench_bott_vanishing_sweep(X, 3)
   b = @benchmark _bench_bott_vanishing_sweep($X, 3) evals = 1 samples = 3
   report("Bott sweep adj B₃ (q≤3)", b; category="cohomology")
 end
 
 # B₄ adjoint (dim 16): sweep q=1..2 → 17×2 = 34 BWB calls
-let X = adjoint_variety(TypeB{4})
+let X = adjoint_variety(TypeB(4))
   _bench_bott_vanishing_sweep(X, 2)
   b = @benchmark _bench_bott_vanishing_sweep($X, 2) evals = 1 samples = 3
   report("Bott sweep adj B₄ (q≤2)", b; category="cohomology")
