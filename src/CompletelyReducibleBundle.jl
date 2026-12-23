@@ -45,15 +45,16 @@ abstract type Bundle end
 
 A completely reducible equivariant vector bundle on a partial flag variety.
 
-Stored as a list of irreducible Levi representations (with multiplicity
-encoded by repetition), together with the underlying [`PartialFlagVariety`](@ref).
+Stored as its distinct irreducible Levi representations with their
+multiplicities, together with the underlying [`PartialFlagVariety`](@ref).
 Equality compares the base variety and the multiset of irreducible summands,
 so the order of summands is ignored but multiplicities are retained.
 [`iszero`](@ref) holds exactly when that multiset is empty.
 
 # Fields
 - `variety::PartialFlagVariety`: the partial flag variety
-- `components::Vector{IrrepLevi}`: the irreducible summands
+- `summands::Vector{Pair{IrrepLevi,Int}}`: the distinct irreducible summands with
+  their multiplicities; [`components`](@ref) lists them with repetition
 
 # Examples
 ```jldoctest
@@ -69,7 +70,7 @@ julia> rank(T)
 """
 struct CompletelyReducibleBundle <: Bundle
   variety::PartialFlagVariety
-  components::Vector{IrrepLevi}
+  summands::Vector{Pair{IrrepLevi,Int}}
 
   function CompletelyReducibleBundle(
     variety::PartialFlagVariety,
@@ -92,25 +93,65 @@ struct CompletelyReducibleBundle <: Bundle
         ),
       )
     end
-    new(variety, components)
+    new(variety, _collect_summands(components))
   end
+
+  # Summands that are known to be distinct and valid, as the operations on
+  # bundles produce them.
+  global _bundle(variety::PartialFlagVariety, summands::Vector{Pair{IrrepLevi,Int}}) =
+    new(variety, summands)
 end
 
-_cache_bytes(E::CompletelyReducibleBundle) = _cache_bytes(E.components)
+# Collects summands with multiplicities and merges equal ones, keeping the
+# order of first occurrence.
+struct _SummandCollector
+  summands::Vector{Pair{IrrepLevi,Int}}
+  positions::Dict{IrrepLevi,Int}
+end
+_SummandCollector() = _SummandCollector(Pair{IrrepLevi,Int}[], Dict{IrrepLevi,Int}())
+
+function _add!(collector::_SummandCollector, component::IrrepLevi, multiplicity::Int)
+  summands = collector.summands
+  position = get!(collector.positions, component, length(summands) + 1)
+  if position > length(summands)
+    push!(summands, component => multiplicity)
+  else
+    summands[position] = component => summands[position].second + multiplicity
+  end
+  collector
+end
+
+function _add!(collector::_SummandCollector, summands::Vector{Pair{IrrepLevi,Int}})
+  for (component, multiplicity) in summands
+    _add!(collector, component, multiplicity)
+  end
+  collector
+end
+
+function _collect_summands(components::Vector{IrrepLevi})
+  length(components) == 1 && return Pair{IrrepLevi,Int}[only(components) => 1]
+  collector = _SummandCollector()
+  for component in components
+    _add!(collector, component, 1)
+  end
+  collector.summands
+end
+
+_cache_bytes(E::CompletelyReducibleBundle) = _cache_bytes(E.summands)
 
 # A direct sum is unordered, so equality compares the summands as a multiset.
 # The ordered comparison is tried first: bundles built the same way agree
 # summand by summand, and that is the common case.
 function Base.:(==)(E::CompletelyReducibleBundle, F::CompletelyReducibleBundle)
   E.variety == F.variety || return false
-  E.components == F.components && return true
-  length(E.components) == length(F.components) && _to_counts(E) == _to_counts(F)
+  E.summands == F.summands && return true
+  length(E.summands) == length(F.summands) && _to_counts(E) == _to_counts(F)
 end
 
 # Summing the summand hashes is commutative and keeps multiplicities, so equal
 # bundles hash equally whatever order they were built in.
 Base.hash(E::CompletelyReducibleBundle, h::UInt) =
-  hash(sum(hash, E.components; init=zero(UInt)), hash(E.variety, h))
+  hash(sum(hash, E.summands; init=zero(UInt)), hash(E.variety, h))
 
 """
     CompletelyReducibleBundle(X::PartialFlagVariety, λ::WeightLatticeElem) -> CompletelyReducibleBundle
@@ -252,16 +293,18 @@ variety(E::CompletelyReducibleBundle) = E.variety
 """
     components(E::CompletelyReducibleBundle) -> Vector{<:IrrepLevi}
 
-Return the irreducible summands.
+Return the irreducible summands, each repeated according to its multiplicity.
 """
-components(E::CompletelyReducibleBundle) = E.components
+components(E::CompletelyReducibleBundle) = IrrepLevi[
+  component for (component, multiplicity) in E.summands for _ in 1:multiplicity
+]
 
 """
     n_components(E::CompletelyReducibleBundle) -> Int
 
 Return the number of irreducible summands.
 """
-n_components(E::CompletelyReducibleBundle) = length(E.components)
+n_components(E::CompletelyReducibleBundle) = sum(last, E.summands; init=0)
 
 """
     rank(E::CompletelyReducibleBundle) -> Int
@@ -279,7 +322,7 @@ julia> rank(structure_sheaf(X))
 ```
 """
 function rank(E::CompletelyReducibleBundle)
-  sum(degree(component) for component in E.components; init=0)
+  sum(multiplicity * degree(component) for (component, multiplicity) in E.summands; init=0)
 end
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -810,8 +853,11 @@ true
 ```
 """
 function dual(E::CompletelyReducibleBundle)
-  CompletelyReducibleBundle(
-    variety(E), IrrepLevi[dual(component) for component in E.components]
+  _bundle(
+    variety(E),
+    Pair{IrrepLevi,Int}[
+      dual(component) => multiplicity for (component, multiplicity) in E.summands
+    ],
   )
 end
 
@@ -845,26 +891,17 @@ function tensor_product(E::CompletelyReducibleBundle, F::CompletelyReducibleBund
     ),
   )
 
-  # Deduplicate components to avoid redundant tensor product calls.
-  # E.g., O(1)⁶ has 6 identical components → compute ⊗ once, replicate.
-  result = IrrepLevi[]
-  for (a, mult_a) in _to_counts(E), (b, mult_b) in _to_counts(F)
-    product_terms = tensor_product(a, b)
-    for _ in 1:(mult_a * mult_b)
-      append!(result, product_terms)
+  collector = _SummandCollector()
+  for (a, multiplicity_a) in E.summands, (b, multiplicity_b) in F.summands
+    for (c, multiplicity_c) in _tensor_product_terms(a, b)
+      _add!(collector, c, multiplicity_a * multiplicity_b * multiplicity_c)
     end
   end
-  CompletelyReducibleBundle(X, result)
+  _bundle(X, collector.summands)
 end
 
 """Multiplicity dict of the irreducible summands of `E`."""
-function _to_counts(E::CompletelyReducibleBundle)
-  counts = Dict{IrrepLevi,Int}()
-  for component in E.components
-    counts[component] = get(counts, component, 0) + 1
-  end
-  counts
-end
+_to_counts(E::CompletelyReducibleBundle) = Dict{IrrepLevi,Int}(E.summands)
 
 """
     exterior_power(E::CompletelyReducibleBundle, k::Int) -> CompletelyReducibleBundle
@@ -926,9 +963,8 @@ the exponent a group can absorb (the total rank for exterior powers).
 function _power_of_direct_sum(
   power, E::CompletelyReducibleBundle, k::Int; capacity=(c, m) -> typemax(Int)
 )
-  counts = _to_counts(E)
-  unique_comps = collect(keys(counts))
-  mults = [counts[component] for component in unique_comps]
+  unique_comps = first.(E.summands)
+  mults = last.(E.summands)
   n_groups = length(unique_comps)
   capacities = [capacity(unique_comps[g], mults[g]) for g in 1:n_groups]
 
@@ -965,7 +1001,7 @@ function _power_of_direct_sum(
     _combine_group_results!(result, group_results)
   end
 
-  CompletelyReducibleBundle(E.variety, result)
+  _bundle(E.variety, _collect_summands(result))
 end
 
 """
@@ -1101,9 +1137,9 @@ function det(E::CompletelyReducibleBundle)
   mdt = marked_dynkin_type(X)
   triv_ss = _trivial_semisimple_weight(X)
   λ = WeightLatticeElem(dynkin_type(X))
-  for component in components(E)
+  for (component, multiplicity) in E.summands
     fiber_rank = degree(component)
-    det_rep = IrrepLevi(mdt, fiber_rank .* component.central, triv_ss)
+    det_rep = IrrepLevi(mdt, (multiplicity * fiber_rank) .* component.central, triv_ss)
     λ += p_dominant_weight(det_rep)
   end
   CompletelyReducibleBundle(X, λ)
@@ -1125,7 +1161,7 @@ function direct_sum(E::CompletelyReducibleBundle, F::CompletelyReducibleBundle)
       "direct_sum requires bundles on the same partial flag variety type."
     ),
   )
-  CompletelyReducibleBundle(X, vcat(E.components, F.components))
+  _bundle(X, _add!(_add!(_SummandCollector(), E.summands), F.summands).summands)
 end
 
 Base.:+(E::CompletelyReducibleBundle, F::CompletelyReducibleBundle) = direct_sum(E, F)
@@ -1163,7 +1199,7 @@ function is_summand(
   multiplicities = _to_counts(F)
   all(
     multiplicity <= get(multiplicities, component, 0) for
-    (component, multiplicity) in _to_counts(E)
+    (component, multiplicity) in E.summands
   )
 end
 
@@ -1200,12 +1236,7 @@ function twist(E::CompletelyReducibleBundle, i::Integer, k::Integer=1)
   λ = k * ω
   twist_rep = IrrepLevi(mdt, λ)
 
-  CompletelyReducibleBundle(
-    E.variety,
-    IrrepLevi[
-      t for component in E.components for t in tensor_product(component, twist_rep)
-    ],
-  )
+  tensor_product(E, _bundle(E.variety, Pair{IrrepLevi,Int}[twist_rep => 1]))
 end
 
 """
@@ -1230,7 +1261,12 @@ Returns the zero bundle when `n == 0` and throws for `n < 0`.
 function Base.:*(n::Integer, E::CompletelyReducibleBundle)
   n < 0 && throw(ArgumentError("Cannot multiply a bundle by a negative integer ($n)"))
   n == 0 && return zero_bundle(E.variety)
-  CompletelyReducibleBundle(E.variety, repeat(E.components, n))
+  _bundle(
+    E.variety,
+    Pair{IrrepLevi,Int}[
+      component => n * multiplicity for (component, multiplicity) in E.summands
+    ],
+  )
 end
 Base.:*(E::CompletelyReducibleBundle, n::Integer) = n * E
 
@@ -1250,17 +1286,18 @@ Every summand carries a genuine representation, since the constructor rejects a
 non-dominant Levi weight, so having no summands and having no fibres are the
 same thing.
 """
-Base.iszero(E::CompletelyReducibleBundle) = isempty(E.components)
+Base.iszero(E::CompletelyReducibleBundle) = isempty(E.summands)
 
 # ─── Display ─────────────────────────────────────────────────────────────────
 
 function Base.show(io::IO, E::CompletelyReducibleBundle)
-  if isempty(E.components)
+  summands = components(E)
+  if isempty(summands)
     print(io, "0")
-  elseif length(E.components) == 1
-    print(io, "E", E.components[1])
+  elseif length(summands) == 1
+    print(io, "E", summands[1])
   else
-    parts = ["E" * sprint(show, component) for component in E.components]
+    parts = ["E" * sprint(show, component) for component in summands]
     print(io, join(parts, " ⊕ "))
   end
 end
