@@ -369,4 +369,5 @@ Base.:(==)(a::IrrepLevi, b::IrrepLevi) =
   marked_dynkin_type(a) == marked_dynkin_type(b) &&
   p_dominant_weight(a) == p_dominant_weight(b)
 
-Base.hash(a::IrrepLevi, h::UInt) = hash(a.λ, hash(a.mdt, h))
+# Equal representations have equal weights; the variety is hashed once per bundle.
+Base.hash(a::IrrepLevi, h::UInt) = hash(a.λ, h)
