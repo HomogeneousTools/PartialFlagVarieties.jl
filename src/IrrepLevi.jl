@@ -76,19 +76,24 @@ function central_part(rep::IrrepLevi)
   Rational{Int}[c // sf for c in rep.central]
 end
 
-function _trivial_semisimple_weight(mdt::MarkedDynkinType)
-  WeightLatticeElem(is_borel(mdt) ? TypeA{1} : levi_type(mdt))
-end
+_trivial_semisimple_weight(mdt::MarkedDynkinType) = _mdt_data(mdt).levi_zero_weight
+
+# The coordinates of a weight as a vector, and the weight of the type of
+# `prototype` with given coordinates. The fields that hold weights are abstractly
+# typed: each of these is one dispatch, after which the rank is static.
+_coordinates(w::WeightLatticeElem{DT,R}) where {DT,R} = Vector{Int}(coefficients(w))
+_weight_like(::WeightLatticeElem{DT,R}, coordinates::Vector{Int}) where {DT,R} =
+  WeightLatticeElem{DT,R}(SVector{R,Int}(coordinates))
 
 function IrrepLevi(mdt::MarkedDynkinType, λ::WeightLatticeElem)
   data = _mdt_data(mdt)
-  λ_ivec = Vector{Int}(coefficients(λ))
+  λ_ivec = _coordinates(λ)
   central = data.central_matrix * λ_ivec
 
   semisimple = if data.levi === nothing
-    _trivial_semisimple_weight(mdt)
+    data.levi_zero_weight
   else
-    WeightLatticeElem(data.levi, λ_ivec[data.levi_nodes])
+    _weight_like(data.levi_zero_weight, λ_ivec[data.levi_nodes])
   end
 
   IrrepLevi(mdt, λ, central, semisimple, λ_ivec)
@@ -106,12 +111,12 @@ function IrrepLevi(
 
   coordinates = data.ambient_from_central * central
   if !isempty(data.levi_nodes)
-    coordinates .+= data.ambient_from_semisimple * Vector{Int}(coefficients(semisimple))
+    coordinates .+= data.ambient_from_semisimple * _coordinates(semisimple)
   end
   coordinates .÷= data.ambient_denominator
 
   IrrepLevi(
-    mdt, WeightLatticeElem(dynkin_type(mdt), coordinates), Vector{Int}(central), semisimple,
+    mdt, _weight_like(data.zero_weight, coordinates), Vector{Int}(central), semisimple,
     coordinates,
   )
 end

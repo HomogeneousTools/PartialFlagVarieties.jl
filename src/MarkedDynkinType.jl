@@ -26,6 +26,10 @@ mutable struct _MarkedDynkinData
   const ambient_from_central::Matrix{Int}
   const ambient_from_semisimple::Matrix{Int}
   const ambient_denominator::Int
+  # The zero weights of the ambient type and of the Levi type (of `TypeA{1}` for
+  # a Borel subgroup): prototypes from which weights of these types are built.
+  const zero_weight::WeightLatticeElem
+  const levi_zero_weight::WeightLatticeElem
 end
 
 """
@@ -161,6 +165,7 @@ function _compute_marked_dynkin_data(DT::DataType, marked::Tuple{Vararg{Int}})
     marked_vector, levi_nodes, central_matrix,
     Int.(from_central .* ambient_denominator), Int.(from_semisimple .* ambient_denominator),
     ambient_denominator,
+    WeightLatticeElem(DT), WeightLatticeElem(levi === nothing ? TypeA{1} : levi),
   )
 end
 
