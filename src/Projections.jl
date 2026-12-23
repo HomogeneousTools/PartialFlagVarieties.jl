@@ -54,10 +54,7 @@ Bucket the weights of the fibre, then peel each bucket into irreducibles: see
 [`_fibre_buckets`](@ref) for why bucketing first is what makes the peeling work.
 """
 function _graded_branching(mdt_D::MarkedDynkinType, rep::IrrepLevi)
-  mdt_X = marked_dynkin_type(rep)
-  buckets = _fibre_buckets(
-    dynkin_type(mdt_X), levi_type(mdt_X), rep, unmarked_nodes(mdt_D)
-  )
+  buckets = _fibre_buckets(rep, unmarked_nodes(mdt_D))
 
   pieces = Dict{Int,Vector{IrrepLevi}}()
   for (key, entries) in buckets
@@ -68,7 +65,7 @@ function _graded_branching(mdt_D::MarkedDynkinType, rep::IrrepLevi)
 end
 
 """
-    _fibre_buckets(DT, LT_I, rep::IrrepLevi, kept) -> Dict
+    _fibre_buckets(rep::IrrepLevi, kept) -> Dict
 
 Group the weights of the fibre of `rep` into buckets, each holding the ambient
 weights it contains with their multiplicities. `kept` is the set of ambient
@@ -86,23 +83,18 @@ buckets separate the irreducibles enough for `Semisimple.character_from_weights`
 to peel each on its own, and within a bucket the ``\\mathrm{L}_J``-weight
 determines the ambient weight, so the ambient lift survives the peeling.
 
-The Dynkin types are taken as type parameters rather than read off the marked
-Dynkin type, where they are runtime values: otherwise the Cartan matrices infer
-as `Any` and this loop runs through dynamic dispatch.
-
 The whole weight system is materialised, one vector per weight, so the cost
 scales with the number of weights of ``\\mathrm{V}_{\\mathrm{L}_I}(\\lambda)``
 and the bookkeeping dominates. A branching rule producing highest weights
 directly would remove the ``|\\mathrm{W}_{\\mathrm{L}_J}|`` factor altogether.
 """
-function _fibre_buckets(
-  DT::DynkinType, LT_I::DynkinType, rep::IrrepLevi, kept
-)
-  C = cartan_matrix(DT)
-  Cinv = cartan_matrix_inverse(LT_I)
+function _fibre_buckets(rep::IrrepLevi, kept)
+  mdt = marked_dynkin_type(rep)
+  C = cartan_matrix(dynkin_type(mdt))
+  Cinv = cartan_matrix_inverse(levi_type(mdt))
   λ = coefficients(p_dominant_weight(rep))
   ss = semisimple_part(rep)
-  ord = levi_permutation(marked_dynkin_type(rep))
+  ord = levi_permutation(mdt)
   contracted = Tuple(k for k in eachindex(ord) if !(ord[k] in kept))
 
   buckets = Dict{Vector{Int},Vector{Pair{Vector{Int},BigInt}}}()

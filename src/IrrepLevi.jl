@@ -94,8 +94,7 @@ function _trivial_semisimple_weight(mdt::MarkedDynkinType)
 end
 
 function IrrepLevi(mdt::MarkedDynkinType, λ::WeightLatticeElem)
-  unmarked = unmarked_nodes(mdt)
-  λ_ivec = collect(Int, coefficients(λ))
+  λ_ivec = coefficients(λ)
   central = _apply_central_ext(mdt, λ_ivec)
 
   semisimple = if is_borel(mdt)
@@ -226,22 +225,6 @@ function _tensor_product_terms(a::IrrepLevi, b::IrrepLevi)
   end
 end
 
-# The following wrappers deliberately @nospecialize on the rank-parametric
-# WeightLatticeElem{DT,R}: they keep the callers from being recompiled once
-# per ambient rank (same latency pattern as in Cohomology.jl).
-_dual_semisimple_generic(@nospecialize(ss::WeightLatticeElem)) = dual(ss)
-_tensor_product_character_generic(
-  @nospecialize(a::WeightLatticeElem), @nospecialize(b::WeightLatticeElem)
-) = tensor_product(a, b)
-_exterior_power_character_generic(@nospecialize(ss::WeightLatticeElem), k::Int) =
-  exterior_power(
-    ss, k
-  )
-_symmetric_power_character_generic(@nospecialize(ss::WeightLatticeElem), k::Int) =
-  symmetric_power(
-    ss, k
-  )
-
 """
     tensor_product(a::IrrepLevi, b::IrrepLevi) -> Vector{IrrepLevi}
 
@@ -279,7 +262,7 @@ function _tensor_product_terms_uncached(a::IrrepLevi, b::IrrepLevi)
     return Pair{IrrepLevi,Int}[IrrepLevi(mdt, new_central, ss_a) => 1]
   end
 
-  χ = _tensor_product_character_generic(ss_a, ss_b)
+  χ = tensor_product(ss_a, ss_b)
   Pair{IrrepLevi,Int}[IrrepLevi(mdt, new_central, hw) => Int(mult) for (hw, mult) in χ]
 end
 
@@ -295,7 +278,7 @@ function dual(rep::IrrepLevi)
   if is_borel(mdt) || iszero(ss)
     return IrrepLevi(mdt, new_central, ss)
   end
-  IrrepLevi(mdt, new_central, _dual_semisimple_generic(ss))
+  IrrepLevi(mdt, new_central, dual(ss))
 end
 
 """
@@ -324,7 +307,7 @@ function exterior_power(rep::IrrepLevi, k::Integer)
   dim_ss = Int(degree(ss))
   k > dim_ss && return IrrepLevi[]
 
-  χ = _exterior_power_character_generic(ss, k)
+  χ = exterior_power(ss, k)
   IrrepLevi[IrrepLevi(mdt, new_central, hw) for (hw, mult) in χ for _ in 1:mult]
 end
 
@@ -350,7 +333,7 @@ function symmetric_power(rep::IrrepLevi, k::Integer)
     return [IrrepLevi(mdt, new_central, ss)]
   end
 
-  χ = _symmetric_power_character_generic(ss, k)
+  χ = symmetric_power(ss, k)
   IrrepLevi[IrrepLevi(mdt, new_central, hw) for (hw, mult) in χ for _ in 1:mult]
 end
 
