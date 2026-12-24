@@ -1,6 +1,6 @@
-# Hodge & Hochschild
+# Hodge, Betti & Hochschild
 
-Hodge numbers, twisted Hodge numbers, and Hochschild cohomology.
+Hodge numbers, Betti numbers, twisted Hodge numbers, and Hochschild cohomology.
 
 See the [mathematical background](../math.md#Hochschild-cohomology-of-zero-loci) for a detailed
 description of the algorithm, including why both twisted Hodge matrices ``M_1`` and ``M_2``
@@ -16,11 +16,43 @@ There are two rather different regimes:
 
 ## Hodge numbers
 
+Both `hodge_numbers(X)` and `twisted_hodge_numbers(X, L)` return an
+`OffsetArrays.OffsetMatrix` with axes `0:dimension(X)` in both directions.
+Thus `H[p, q]` is the Hodge number with indices `(p, q)`.
+The aliases `hodge_numbers_symbolic` and `hodge_numbers_les` use the same convention.
+
+Use `parent(H)` to access the underlying ordinary one-based matrix.
+
+For a smooth [complete intersection in projective space](../math.md#Complete-intersections-in-projective-space),
+every entry is determined. For instance, on an intersection of two quadrics
+in ``\mathbb{P}^5`` the tangent bundle is ``\Omega^2_Z(2)``.
+
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> P = projective_space(5);
+
+julia> Z = zero_locus(2 * line_bundle(P, 2));
+
+julia> H = twisted_hodge_numbers(Z, 2);
+
+julia> (H[2, 0], H[2, 1])
+(0, 3)
+```
+
 ```@docs
 hodge_numbers
 twisted_hodge_numbers
 print_hodge_diamond
 ```
+
+## Betti numbers
+
+[`betti_numbers`](@ref) returns a zero-based vector of all Betti numbers,
+with `b[k]` equal to ``b_k(X)`` for `k` in `0:2*dimension(X)`.
+For a partial flag variety, odd entries vanish.
+For a smooth zero locus, the entries are sums of Hodge numbers with fixed total degree;
+any unresolved parameters are retained as [`AffineExpr`](@ref)s.
 
 ## Hochschild cohomology
 

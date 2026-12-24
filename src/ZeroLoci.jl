@@ -12,6 +12,7 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 
 export ZeroLocus
+export is_complete_intersection
 export zero_locus, ambient_variety, defining_bundle, is_sublocus
 export factors, n_factors
 export codimension, normal_bundle, conormal_bundle
@@ -192,9 +193,11 @@ components of that relation give `Z = Z_1 × ⋯ × Z_k`, and this returns the
 splits off as the whole flag variety. Returns the singleton `[Z]` when `Z` is
 irreducible in this "partition the ambient factors" sense.
 
-A factor is kept when it is positive-dimensional or a set of `m ≥ 2` points (the
-latter disconnects `Z` into `m` copies); a single reduced point is a Künneth
-identity and is dropped. `n_factors` counts the kept factors.
+Among zero-dimensional factors, only a single reduced point is dropped.
+An empty factor makes the whole product empty, and a set of `m ≥ 2` points
+gives `m` disjoint copies of the other factors.
+If the defining bundle has a trivial summand, return `[Z]` so that the
+Koszul computation retains its constant equation.
 
 `hodge_numbers`, `hochschild_cohomology`, and cohomology of the tangent bundle
 recombine the factors by the Künneth formula, which determines
@@ -215,6 +218,9 @@ function factors(Z::ZeroLocus)
     for summand in components(Z.defining_bundle)
   ]
   supports = [findall(block -> any(!iszero, block), row) for row in summand_rows]
+  # A trivial summand belongs to no block. Dropping its nonzero constant
+  # equation would turn an empty zero locus into a nonempty product.
+  any(isempty, supports) && return [Z]
 
   blocks = _connected_ambient_factors(supports, length(ambient_factors))
   length(blocks) == 1 && return [Z]
@@ -226,7 +232,7 @@ function factors(Z::ZeroLocus)
     weights = [
       _summand_row_to_weight(row[block], subtype)
       for
-      (row, support) in zip(summand_rows, supports) if support ⊆ block && !isempty(support)
+      (row, support) in zip(summand_rows, supports) if support ⊆ block
     ]
     subbundle = if isempty(weights)
       zero_bundle(subvariety)
@@ -238,11 +244,9 @@ function factors(Z::ZeroLocus)
     rank(subbundle) > dimension(subvariety) && return [Z]
     push!(parts, zero_locus(subbundle))
   end
-  # Keep positive-dimensional factors and multi-point (m ≥ 2) sets; drop single
-  # reduced points, which are Künneth identities. `dimension >= 1` short-circuits,
-  # so χ(𝒪) is evaluated only on 0-dimensional parts, where it equals h⁰(𝒪), the
-  # number of points (a cheap BWB alternating sum).
-  filter(part -> dimension(part) >= 1 || euler_characteristic(part) >= 2, parts)
+  # In dimension zero the Euler characteristic counts points. Only one
+  # point is a Künneth identity.
+  filter(part -> dimension(part) > 0 || euler_characteristic(part) != 1, parts)
 end
 
 # Partition the ambient factors `1:n` into connected blocks, joining two factors
@@ -477,6 +481,20 @@ function _koszul_dimensions(
 end
 
 """
+Compute cohomology of ``\\mathcal{F} \\otimes \\mathcal{I}_Z`` on the ambient variety.
+
+The ideal sheaf is resolved by the positive Koszul terms, omitting
+``\\mathcal{F}`` itself. The calculation is on the ambient variety, so the result
+retains the full ambient cohomological range, even when `Z` is a point.
+"""
+function _ideal_sheaf_cohomology(Z::ZeroLocus, F::CompletelyReducibleBundle)
+  terms = _koszul_dimensions(Z, F)
+  d = dimension(ambient_variety(Z))
+  codimension(Z) == 0 && return Cohomology{AffineExpr}([AffineExpr(0) for _ in 0:d], d)
+  solve_koszul_filtration_symbolic(terms[2:end], d, Ref(0))
+end
+
+"""
 Dual of a multiplicity dict: map each IrrepLevi to its dual.
 """
 function _dual_counts(f_counts::Dict{IrrepLevi,Int})
@@ -697,8 +715,32 @@ function _restrict_to_zero_locus_les(
 end
 
 # ═══════════════════════════════════════════════════════════════════════════════
-#  Calabi–Yau detection
+#  Classification predicates
 # ═══════════════════════════════════════════════════════════════════════════════
+
+"""
+    is_complete_intersection(Z::ZeroLocus) -> Bool
+
+Return whether the defining bundle of `Z` is a direct sum of line bundles.
+This tests the given presentation in [`ambient_variety`](@ref). A different
+presentation of the same variety may give a different answer.
+
+# Examples
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> G = Gr(2, 5);
+
+julia> is_complete_intersection(zero_locus(line_bundle(G, 1) + line_bundle(G, 2)))
+true
+
+julia> is_complete_intersection(zero_locus(dual(universal_subbundle(G))))
+false
+```
+"""
+function is_complete_intersection(Z::ZeroLocus)
+  return all(c -> degree(c) == 1, components(defining_bundle(Z)))
+end
 
 """
     is_calabi_yau(Z::ZeroLocus) -> Bool

@@ -11,7 +11,7 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 
 export Cohomology
-export cohomology, dimensions
+export cohomology, dimensions, is_acyclic
 export euler_characteristic, chi
 export hilbert_polynomial
 export borel_weil_bott
@@ -166,10 +166,10 @@ julia> E = structure_sheaf(X);
 
 julia> H = cohomology(E; characters=true);
 
-julia> H[0]  # H⁰(ℙ⁴, 𝒪) = k
+julia> H[0]
 A4(0, 0, 0, 0)
 
-julia> H[1]  # H¹(ℙ⁴, 𝒪) = 0
+julia> H[1]
 0
 ```
 """
@@ -301,7 +301,7 @@ julia> using PartialFlagVarieties
 
 julia> X = partial_flag_variety(TypeA{4}, (1,));
 
-julia> cohomology(line_bundle(X, 1))[0]  # h⁰(ℙ⁴, 𝒪(1)) = 5
+julia> cohomology(line_bundle(X, 1))[0]
 5
 
 julia> degree(cohomology(line_bundle(X, 1); characters=true)[0])  # V(ω₁), dim 5
@@ -401,17 +401,53 @@ end
 @deprecate dimensions(E::CompletelyReducibleBundle) cohomology(E)
 
 # ═══════════════════════════════════════════════════════════════════════════════
-#  iszero
+#  Vanishing
 # ═══════════════════════════════════════════════════════════════════════════════
 
 """
     iszero(H::Cohomology) -> Bool
 
 Return `true` when all cohomology groups vanish.
+For symbolic dimensions, every entry must be identically zero.
 """
 Base.iszero(H::Cohomology{BigInt}) = all(iszero, H.entries)
 
 Base.iszero(H::Cohomology{<:WeylCharacter}) = all(χ -> isempty(χ.terms), H.entries)
+
+"""
+    is_acyclic(E::Bundle; kwargs...) -> Union{Bool,Missing}
+    is_acyclic(H::Cohomology) -> Union{Bool,Missing}
+
+Check whether all cohomology groups of `E` vanish, including degree zero.
+Return `true` if they all vanish, `false` if at least one is provably nonzero,
+and `missing` if the computation is inconclusive. A positive lower bound for
+one dimension or a nonzero Euler characteristic suffices to rule out
+acyclicity even when some dimensions remain symbolic.
+
+Keyword arguments are forwarded to [`cohomology`](@ref). Pass an existing
+cohomology object `H` to reuse a previous computation.
+
+# Examples
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> X = projective_space(1);
+
+julia> is_acyclic(line_bundle(X, -1))
+true
+
+julia> is_acyclic(structure_sheaf(X))
+false
+
+julia> F = FilteredBundle(X, [line_bundle(X, -2), structure_sheaf(X)]);
+
+julia> is_acyclic(F)
+missing
+```
+"""
+is_acyclic(E::Bundle; kwargs...) = is_acyclic(cohomology(E; kwargs...))
+
+is_acyclic(H::Cohomology) = iszero(H)
 
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Euler characteristic

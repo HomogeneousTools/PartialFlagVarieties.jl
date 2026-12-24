@@ -31,7 +31,7 @@ makedocs(;
       "Projections" => "api/projections.md",
       "Relative bundles" => "api/relative_bundles.md",
       "Degeneracy loci" => "api/degeneracy_loci.md",
-      "Hodge & Hochschild" => "api/hodge.md",
+      "Hodge, Betti & Hochschild" => "api/hodge.md",
       "ZeroLoci" => "api/zero_loci.md",
       "Koszul Algebra" => "api/koszul.md",
       "Constructions" => "api/constructions.md",

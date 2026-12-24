@@ -64,6 +64,54 @@ Let ``\mu = \lambda + \rho`` where ``\rho`` is the Weyl vector.
 For a bundle on ``\mathrm{G}/\mathrm{P}``, we apply this to each irreducible Levi summand by
 converting back to an ambient weight via the decomposition matrix.
 
+## [Global generation](@id global-generation)
+
+For an irreducible homogeneous bundle ``\mathcal{E}_\lambda``, Borel–Weil
+gives nonzero global sections exactly when the ambient highest weight
+``\lambda`` is dominant for ``\mathrm{G}``.
+The image of evaluation at the base point is a nonzero ``\mathrm{P}``-submodule
+of the irreducible fibre, hence the whole fibre; transitivity then gives
+surjectivity at every point.
+See Biliotti–Ghigi, Theorem 3.3 and the first proof of Theorem 1.1
+([arXiv:0709.2104](https://arxiv.org/abs/0709.2104)).
+
+A direct sum is globally generated exactly when every summand is globally
+generated. Thus [`is_globally_generated`](@ref) checks that each
+[`IrrepLevi`](@ref) component has a dominant ambient highest weight,
+including at marked nodes. The zero bundle satisfies the criterion vacuously.
+
+For a [`FilteredBundle`](@ref) the graded pieces decide only part of the
+question. If every piece is globally generated, so is the bundle: such a piece
+has no higher cohomology, so the sections of each successive quotient lift.
+If the top piece is not globally generated, neither is the bundle, because
+the top piece is a quotient. Otherwise the answer depends on the extension
+maps and `is_globally_generated` returns `missing`. For example, the tangent
+bundle of ``\mathrm{SGr}(2,6)`` is globally generated, but its bottom piece
+is not.
+
+!!! warning "Snow's erratum and nonsplit bundles"
+    Snow's 1989 *Spanning homogeneous vector bundles* treats general
+    homogeneous bundles. His 1992 erratum corrects Lemma 2(2): the
+    nonnegative alpha-index condition in Theorem 2 and its corollary is
+    necessary but not sufficient for global generation.
+    The criterion above follows independently from Borel–Weil for completely
+    reducible bundles; in general it does not decide global generation of a
+    nonsplit bundle from its associated graded.
+
+### References
+
+- Leonardo Biliotti and Alessandro Ghigi, *Homogeneous bundles and the first
+  eigenvalue of symmetric spaces*, *Annales de l'Institut Fourier* **58**
+  (2008), 2315–2331, Theorem 3.3 and the first proof of Theorem 1.1.
+  [arXiv:0709.2104](https://arxiv.org/abs/0709.2104),
+  [doi:10.5802/aif.2415](https://doi.org/10.5802/aif.2415).
+- Dennis M. Snow, *Spanning homogeneous vector bundles*,
+  *Commentarii Mathematici Helvetici* **64** (1989), 395–400.
+  [doi:10.1007/BF02564684](https://doi.org/10.1007/BF02564684).
+- Dennis M. Snow, erratum to *Spanning homogeneous vector bundles*,
+  *Commentarii Mathematici Helvetici* **67** (1992), 498.
+  [doi:10.1007/BF02566515](https://doi.org/10.1007/BF02566515).
+
 ## Topological invariants
 
 - **Dimension**: ``\dim(\mathrm{G}/\mathrm{P}) = |\Phi^+_{\mathrm{G}}| - |\Phi^+_{\mathrm{L}}|`` (positive roots of ``\mathrm{G}``
@@ -208,6 +256,36 @@ outside sheaf cohomology on the ambient ``\mathrm{G}/\mathrm{P}``.  The symbolic
 still correct: the true diamond is a substitution instance of the returned
 parametrization.
 
+## Complete intersections in projective space
+
+Suppose that ``Z \subset \mathbb{P}^N`` is a smooth complete intersection
+of multidegree ``(a_1,\ldots,a_c)`` and dimension ``d=N-c``.
+[Flenner (1981), Sections 8.8–8.11](https://doi.org/10.1515/crll.1981.328.128)
+determines every ``\mathrm{h}^q(Z,\Omega_Z^p(j))`` from the multidegree.
+[`is_complete_intersection`](@ref) checks whether the defining bundle splits
+as a sum of line bundles. Flenner's formulas apply when the ambient variety
+is projective space and all summands have positive degree.
+
+For ``j \geq 0`` and ``0 < p < d``, only global sections and the group
+in degree ``q=d-p`` can contribute, apart from the diagonal class in the
+untwisted case. The Euler, conormal and Koszul sequences give the coefficients
+``c_{p,s}`` of ``z^p t^s`` in
+
+```math
+\frac{(1+zt)^{N+1}}{1+z}
+\prod_{i=1}^{c}\frac{1-t^{a_i}}{1+zt^{a_i}}.
+```
+
+The Euler characteristic is ``\sum_s c_{p,s}\binom{N+j-s}{N}``.
+For ``j>0``, restricting this sum to ``s\leq j`` gives the number of global
+sections. For ``j=0``, there are no global sections in these rows.
+The Euler characteristic then determines the remaining middle group.
+Adjunction and the Hilbert function give the rows ``p=0`` and ``p=d``,
+and Serre duality handles negative twists.
+
+For a [SageMath implementation of Flenner's formulas](https://github.com/pbelmans/twisted-hodge-ci/blob/c48b2d53f676218bf11be07f9a980c32a8496943/twisted_ci/twisted_ci.py#L248-L274), see
+[Belmans and Glas, *Twisted Hodge diamonds of complete intersections*](https://doi.org/10.5281/zenodo.7006756).
+
 ## Hochschild cohomology of zero loci
 
 ### HKR decomposition
@@ -236,9 +314,14 @@ fields to twisted Hodge numbers:
   \quad d = \dim Z.
 ```
 
+For [complete intersections in projective space](#Complete-intersections-in-projective-space),
+the anticanonical twist alone gives the entire polyvector parallelogram.
+Reversing the rows turns the form degree into the polyvector degree.
+In particular, row ``p=1`` gives the cohomology of the tangent bundle.
+
 ### The two twisted Hodge matrices
 
-The algorithm introduces two ``(d+1)\times(d+1)`` matrices of symbolic affine
+In the general case the algorithm introduces two ``(d+1)\times(d+1)`` matrices of symbolic affine
 expressions:
 
 ```math
