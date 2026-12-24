@@ -703,6 +703,55 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test_throws ArgumentError picard_degrees(tangent_bundle(P3))
   end
 
+  @testset "Global generation" begin
+    for X in (projective_space(3), Gr(2, 5), OGr(2, 7), SGr(2, 6),
+      cayley_plane(), partial_flag_variety(TypeG2, 1))
+      @test is_globally_generated(structure_sheaf(X))
+      @test is_globally_generated(zero_bundle(X))
+      @test is_globally_generated(anticanonical_bundle(X))
+      @test !is_globally_generated(canonical_bundle(X))
+    end
+
+    X = Gr(2, 5)
+    U, Q = universal_subbundle(X), universal_quotient_bundle(X)
+    @test !is_globally_generated(U)
+    @test is_globally_generated(dual(U))
+    @test is_globally_generated(Q)
+    @test is_globally_generated(symmetric_power(dual(U), 2))
+    @test is_globally_generated(direct_sum(dual(U), Q))
+    @test !is_globally_generated(direct_sum(dual(U), U))
+    @test !is_globally_generated(direct_sum(zero_bundle(X), U))
+
+    F = flag_variety(4, [1, 3])
+    @test is_globally_generated(line_bundle(F, [0, 1]))
+    @test !is_globally_generated(line_bundle(F, [1, -1]))
+    @test is_globally_generated(line_bundle(F, [0, 0]))
+
+    Y = projective_space(2)
+    @test is_globally_generated(external_tensor_product(dual(U), line_bundle(Y, 1)))
+    @test !is_globally_generated(external_tensor_product(dual(U), line_bundle(Y, -1)))
+
+    E = symmetric_power(dual(U), 2)
+    @test zero_locus(E; check_global_generation=true) == zero_locus(E)
+    @test_throws ArgumentError zero_locus(U; check_global_generation=true)
+    @test defining_bundle(zero_locus(U)) == U
+    @test defining_bundle(zero_locus(U; check_global_generation=false)) == U
+
+    # A filtered bundle is decided by its graded pieces where possible.
+    P = projective_space(1)
+    O0, O1, Om1 = structure_sheaf(P), line_bundle(P, 1), line_bundle(P, -1)
+    @test is_globally_generated(FilteredBundle(P, [O0, O1])) === true
+    @test is_globally_generated(FilteredBundle(P, [O1, Om1])) === false
+    @test is_globally_generated(FilteredBundle(P, CompletelyReducibleBundle[])) === true
+    # The pieces O(-1), O(1) carry the Euler sequence, with middle term O²,
+    # and the split extension, which is not globally generated.
+    @test is_globally_generated(FilteredBundle(P, [Om1, O1])) === missing
+    # A tangent bundle is globally generated. On SGr(2, 6) its bottom piece is
+    # not, so there the pieces cannot tell.
+    @test is_globally_generated(filtered_tangent_bundle(X)) === true
+    @test is_globally_generated(filtered_tangent_bundle(SGr(2, 6))) === missing
+  end
+
   @testset "det(tangent_bundle) == anticanonical_bundle" begin
     det_tangent_is_anticanonical(X) =
       det(tangent_bundle(X)) == anticanonical_bundle(X)

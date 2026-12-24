@@ -15,6 +15,7 @@ export structure_sheaf, O, zero_bundle, line_bundle, canonical_bundle, anticanon
 export T, E  # shorthands for tangent_bundle and the CompletelyReducibleBundle constructors
 export det, determinant
 export picard_degrees
+export is_globally_generated
 export fano_index
 
 # Names from Lie, StaticArrays, Combinatorics are available via the parent module.
@@ -524,8 +525,8 @@ end
     ampleness_index(E::CompletelyReducibleBundle) -> Int
 
 Return the least nonnegative integer `k` for which `E` is `k`-ample in the
-sense of Sommese. The bundle must be globally generated: throw `ArgumentError`
-if an irreducible summand's ambient highest weight is not dominant.
+sense of Sommese. Throw `ArgumentError` unless the bundle is
+[`is_globally_generated`](@ref).
 The zero bundle has index zero by convention.
 
 For an irreducible summand of highest weight ``\\lambda``, Snow's formula
@@ -561,7 +562,7 @@ julia> ampleness_index(twist(dual(universal_subbundle(X)), 1))
 ```
 """
 function ampleness_index(E::CompletelyReducibleBundle)
-  all(component -> is_dominant(p_dominant_weight(component)), components(E)) || throw(
+  is_globally_generated(E) || throw(
     ArgumentError(
       "ampleness_index requires a globally generated bundle: " *
       "every summand must have a dominant ambient highest weight.",
@@ -578,6 +579,55 @@ function ampleness_index(E::CompletelyReducibleBundle)
     end
   end
 end
+
+"""
+    is_globally_generated(E::CompletelyReducibleBundle) -> Bool
+
+Whether the evaluation map from global sections generates every fibre of `E`.
+A completely reducible equivariant bundle on a partial flag variety is
+globally generated precisely when the ambient highest weight of each
+irreducible Levi summand is dominant for the full group.
+The zero bundle is globally generated.
+
+This criterion applies to completely reducible bundles. Applying it to the
+associated graded of a filtered bundle does not in general decide global
+generation of the extension, so the method for a [`FilteredBundle`](@ref)
+can return `missing`.
+
+# References
+
+The criterion follows from Borel–Weil and equivariance of evaluation; see
+Biliotti–Ghigi, *Homogeneous bundles and the first eigenvalue of symmetric
+spaces*, Theorem 3.3 and the first proof of Theorem 1.1,
+[arXiv:0709.2104](https://arxiv.org/abs/0709.2104),
+[*Ann. Inst. Fourier* **58** (2008), 2315–2331](https://doi.org/10.5802/aif.2415).
+
+For general homogeneous bundles, Snow's
+[*Spanning homogeneous vector bundles*, *Comment. Math. Helv.* **64**
+(1989), 395–400](https://doi.org/10.1007/BF02564684) must be read with its
+[erratum, **67** (1992), 498](https://doi.org/10.1007/BF02566515):
+the nonnegative alpha-index condition in Theorem 2 and its corollary is
+necessary but not sufficient. This function uses only the completely
+reducible criterion above.
+
+# Examples
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> X = Gr(2, 5);
+
+julia> is_globally_generated(universal_subbundle(X))
+false
+
+julia> is_globally_generated(dual(universal_subbundle(X)))
+true
+
+julia> is_globally_generated(universal_quotient_bundle(X))
+true
+```
+"""
+is_globally_generated(E::CompletelyReducibleBundle) =
+  all(rep -> is_dominant(p_dominant_weight(rep)), components(E))
 
 """
     _product_factor_range(total_rank, factor_rank, offset) -> UnitRange{Int}

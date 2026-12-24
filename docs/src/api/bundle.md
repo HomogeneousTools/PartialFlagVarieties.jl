@@ -85,11 +85,21 @@ rank(::CompletelyReducibleBundle)
 
 ## Positivity
 
+[`is_globally_generated`](@ref) tests dominance of the ambient highest weight
+of every irreducible summand. See [Global generation](@ref global-generation)
+for the Borel–Weil argument, literature references, and the scope of Snow's
+erratum for general homogeneous bundles.
+
 ```@docs
 picard_degrees
+is_globally_generated
 is_ample
 ampleness_index
 ```
+
+A filtered bundle is globally generated if all its graded pieces are, and not
+globally generated if its top piece is not. Otherwise `is_globally_generated`
+returns `missing`.
 
 For a completely reducible bundle, `is_ample` checks that every irreducible
 summand has strictly positive highest-weight coordinates at all marked Dynkin
