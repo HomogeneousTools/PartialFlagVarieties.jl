@@ -208,6 +208,36 @@ outside sheaf cohomology on the ambient ``\mathrm{G}/\mathrm{P}``.  The symbolic
 still correct: the true diamond is a substitution instance of the returned
 parametrization.
 
+## Complete intersections in projective space
+
+Suppose that ``Z \subset \mathbb{P}^N`` is a smooth complete intersection
+of multidegree ``(a_1,\ldots,a_c)`` and dimension ``d=N-c``.
+[Flenner (1981), Sections 8.8–8.11](https://doi.org/10.1515/crll.1981.328.128)
+determines every ``\mathrm{h}^q(Z,\Omega_Z^p(j))`` from the multidegree.
+[`is_complete_intersection`](@ref) checks whether the defining bundle splits
+as a sum of line bundles. Flenner's formulas apply when the ambient variety
+is projective space and all summands have positive degree.
+
+For ``j \geq 0`` and ``0 < p < d``, only global sections and the group
+in degree ``q=d-p`` can contribute, apart from the diagonal class in the
+untwisted case. The Euler, conormal and Koszul sequences give the coefficients
+``c_{p,s}`` of ``z^p t^s`` in
+
+```math
+\frac{(1+zt)^{N+1}}{1+z}
+\prod_{i=1}^{c}\frac{1-t^{a_i}}{1+zt^{a_i}}.
+```
+
+The Euler characteristic is ``\sum_s c_{p,s}\binom{N+j-s}{N}``.
+For ``j>0``, restricting this sum to ``s\leq j`` gives the number of global
+sections. For ``j=0``, there are no global sections in these rows.
+The Euler characteristic then determines the remaining middle group.
+Adjunction and the Hilbert function give the rows ``p=0`` and ``p=d``,
+and Serre duality handles negative twists.
+
+For a [SageMath implementation of Flenner's formulas](https://github.com/pbelmans/twisted-hodge-ci/blob/c48b2d53f676218bf11be07f9a980c32a8496943/twisted_ci/twisted_ci.py#L248-L274), see
+[Belmans and Glas, *Twisted Hodge diamonds of complete intersections*](https://doi.org/10.5281/zenodo.7006756).
+
 ## Hochschild cohomology of zero loci
 
 ### HKR decomposition
@@ -236,9 +266,14 @@ fields to twisted Hodge numbers:
   \quad d = \dim Z.
 ```
 
+For [complete intersections in projective space](#Complete-intersections-in-projective-space),
+the anticanonical twist alone gives the entire polyvector parallelogram.
+Reversing the rows turns the form degree into the polyvector degree.
+In particular, row ``p=1`` gives the cohomology of the tangent bundle.
+
 ### The two twisted Hodge matrices
 
-The algorithm introduces two ``(d+1)\times(d+1)`` matrices of symbolic affine
+In the general case the algorithm introduces two ``(d+1)\times(d+1)`` matrices of symbolic affine
 expressions:
 
 ```math
