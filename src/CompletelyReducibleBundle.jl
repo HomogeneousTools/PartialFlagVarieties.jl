@@ -525,8 +525,8 @@ end
     ampleness_index(E::CompletelyReducibleBundle) -> Int
 
 Return the least nonnegative integer `k` for which `E` is `k`-ample in the
-sense of Sommese. The bundle must be globally generated: throw `ArgumentError`
-if an irreducible summand's ambient highest weight is not dominant.
+sense of Sommese. Throw `ArgumentError` unless the bundle is
+[`is_globally_generated`](@ref).
 The zero bundle has index zero by convention.
 
 For an irreducible summand of highest weight ``\\lambda``, Snow's formula
@@ -562,7 +562,7 @@ julia> ampleness_index(twist(dual(universal_subbundle(X)), 1))
 ```
 """
 function ampleness_index(E::CompletelyReducibleBundle)
-  all(component -> is_dominant(p_dominant_weight(component)), components(E)) || throw(
+  is_globally_generated(E) || throw(
     ArgumentError(
       "ampleness_index requires a globally generated bundle: " *
       "every summand must have a dominant ambient highest weight.",
