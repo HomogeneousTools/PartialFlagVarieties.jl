@@ -79,7 +79,10 @@ struct MarkedDynkinType
       "Marked nodes must be distinct, got $marked"
     ))
 
-    new(dynkin, marked, hash(marked, hash(dynkin)), _marked_dynkin_data(dynkin, marked))
+    # The hash of a type differs between processes with different compiler
+    # flags, and a stored hash travels with a serialized value.
+    stable = hash(marked, hash(Semisimple._type_name(dynkin)))
+    new(dynkin, marked, stable, _marked_dynkin_data(dynkin, marked))
   end
 end
 

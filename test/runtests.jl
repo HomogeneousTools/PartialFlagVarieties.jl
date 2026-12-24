@@ -3857,6 +3857,16 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       0
   end
 
+  @testset "The stored hash of a variety does not depend on the process" begin
+    # It is built from the name of the Dynkin type, not from the hash of the
+    # type itself, which changes with the compiler flags.
+    @test hash(marked_dynkin_type(Gr(2, 5))) == hash(hash((2,), hash("A4")))
+    @test hash(marked_dynkin_type(projective_space(1) * Gr(2, 4))) ==
+      hash(hash((1, 3), hash("A1 × A3")))
+    @test hash(marked_dynkin_type(Gr(2, 5))) != hash(marked_dynkin_type(Gr(3, 5)))
+    @test hash(marked_dynkin_type(OGr(2, 7))) != hash(marked_dynkin_type(SGr(2, 6)))
+  end
+
   @testset "CompletelyReducibleBundle: equality ignores the order of summands" begin
     # A direct sum is unordered, so E(ω1) ⊕ E(ω2) and E(ω2) ⊕ E(ω1) are equal,
     # and must hash equally.  The graded pieces of a pullback rely on this:
