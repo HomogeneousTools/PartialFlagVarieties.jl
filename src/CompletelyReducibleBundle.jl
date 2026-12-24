@@ -594,6 +594,22 @@ associated graded of a filtered bundle does not in general decide global
 generation of the extension, so the method for a [`FilteredBundle`](@ref)
 can return `missing`.
 
+# References
+
+The criterion follows from Borel–Weil and equivariance of evaluation; see
+Biliotti–Ghigi, *Homogeneous bundles and the first eigenvalue of symmetric
+spaces*, Theorem 3.3 and the first proof of Theorem 1.1,
+[arXiv:0709.2104](https://arxiv.org/abs/0709.2104),
+[*Ann. Inst. Fourier* **58** (2008), 2315–2331](https://doi.org/10.5802/aif.2415).
+
+For general homogeneous bundles, Snow's
+[*Spanning homogeneous vector bundles*, *Comment. Math. Helv.* **64**
+(1989), 395–400](https://doi.org/10.1007/BF02564684) must be read with its
+[erratum, **67** (1992), 498](https://doi.org/10.1007/BF02566515):
+the nonnegative alpha-index condition in Theorem 2 and its corollary is
+necessary but not sufficient. This function uses only the completely
+reducible criterion above.
+
 # Examples
 ```jldoctest
 julia> using PartialFlagVarieties
