@@ -120,7 +120,7 @@ S2 = symmetric_power(F, 2)  # Sym² with induced filtration
 ```julia
 X = projective_space(3)
 Es = beilinson_collection(X)               # ⟨𝒪, 𝒪(1), 𝒪(2), 𝒪(3)⟩
-is_full_exceptional_sequence(Es, X)        # true
+is_full_length_exceptional_sequence(Es, X)        # true
 
 X = quadric(4)
 Es = kapranov_collection(X)               # spinor bundles + line bundles

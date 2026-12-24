@@ -2900,20 +2900,20 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     X = projective_space(4)
     Es = beilinson_collection(X)
     @test length(Es) == 5
-    @test is_full_exceptional_sequence(Es, X)
+    @test is_full_length_exceptional_sequence(Es, X)
     @test is_strong_exceptional_sequence(Es)
     # dual Beilinson
     Ed = beilinson_collection_dual(X)
     @test length(Ed) == 5
-    @test is_full_exceptional_sequence(Ed, X)
+    @test is_full_length_exceptional_sequence(Ed, X)
     @test is_strong_exceptional_sequence(Ed)
   end
 
   @testset "Beilinson collection: type-A only" begin
     # The dual presentation Aₙ/Pₙ is still type A and must work.
     Xdual = Gr(3, 4)   # = dual ℙ³
-    @test is_full_exceptional_sequence(beilinson_collection(Xdual), Xdual)
-    @test is_full_exceptional_sequence(beilinson_collection_dual(Xdual), Xdual)
+    @test is_full_length_exceptional_sequence(beilinson_collection(Xdual), Xdual)
+    @test is_full_length_exceptional_sequence(beilinson_collection_dual(Xdual), Xdual)
 
     # Beilinson is type-A only: the non-type-A models of ℙⁿ recognised by
     # is_projective_space must be rejected (their homogeneous bundles do not
@@ -2931,18 +2931,18 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     Q3 = quadric(3)   # B_2/P_1
     Es3 = kapranov_collection(Q3)
     @test length(Es3) == 4   # = chi(Q^3)
-    @test is_full_exceptional_sequence(Es3, Q3)
+    @test is_full_length_exceptional_sequence(Es3, Q3)
 
     Q5 = quadric(5)   # B_3/P_1
     Es5 = kapranov_collection(Q5)
     @test length(Es5) == 6   # = chi(Q^5)
-    @test is_full_exceptional_sequence(Es5, Q5)
+    @test is_full_length_exceptional_sequence(Es5, Q5)
 
     # Even quadrics Q^{2m}: D_m/P_1, collection has n+2 elements
     Q4 = quadric(4)   # D_3/P_1
     Es4 = kapranov_collection(Q4)
     @test length(Es4) == 6   # = chi(Q^4)
-    @test is_full_exceptional_sequence(Es4, Q4)
+    @test is_full_length_exceptional_sequence(Es4, Q4)
   end
 
   @testset "schur_functor ranks on Gr(2,4)" begin
@@ -2972,7 +2972,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     X = Gr(2, 4)
     Es = kapranov_bundles_grassmannian(X)
     @test length(Es) == euler_characteristic(X)
-    @test is_full_exceptional_sequence(Es, X)
+    @test is_full_length_exceptional_sequence(Es, X)
     @test is_strong_exceptional_sequence(Es)
   end
 
@@ -2980,7 +2980,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     X = Gr(2, 5)
     Es = kapranov_bundles_grassmannian(X)
     @test length(Es) == euler_characteristic(X)   # = 10
-    @test is_full_exceptional_sequence(Es, X)
+    @test is_full_length_exceptional_sequence(Es, X)
     @test is_strong_exceptional_sequence(Es)
   end
 
@@ -2988,7 +2988,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     X = Gr(3, 6)
     Es = kapranov_bundles_grassmannian(X)
     @test length(Es) == euler_characteristic(X)   # = 20
-    @test is_full_exceptional_sequence(Es, X)
+    @test is_full_length_exceptional_sequence(Es, X)
     @test is_strong_exceptional_sequence(Es)
   end
 
@@ -3078,6 +3078,11 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     end
     @test is_exceptional_sequence([T, T]) === false
 
+    # ⟨O, T(-1), O(1)⟩ has the length χ(ℙ²) = 3, but T stays undecided.
+    Es = [structure_sheaf(Z), twist(T, 1, -1), line_bundle(Z, 1)]
+    @test is_full_length_exceptional_sequence(Es, Z) === missing
+    @test is_full_length_exceptional_sequence(Es[1:2], Z) === false
+
     # A determined obstruction: O on an elliptic curve has nonzero self-Ext^1.
     cubic = zero_locus(line_bundle(projective_space(2), 3))
     @test !is_exceptional(structure_sheaf(cubic))
@@ -3106,6 +3111,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test is_strong_exceptional_pair(Es[1], T) === true
     @test is_exceptional_sequence(Es) === true
     @test is_strong_exceptional_sequence(Es) === true
+    @test is_full_length_exceptional_sequence(Es, P2) === true
     @test is_exceptional_sequence(reverse(Es)) === false
 
     # The pieces O(-2), O on ℙ¹ carry the split extension and the Euler
@@ -3148,6 +3154,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       collection = [restrict(X, F) for F in ambient_collection]
       @test is_exceptional_sequence(collection)
       @test is_strong_exceptional_sequence(collection)
+      @test is_full_length_exceptional_sequence(collection, X) === true
       @test is_exceptional_sequence(ambient_collection, X)
       @test is_strong_exceptional_sequence(ambient_collection, X)
     end

@@ -9,7 +9,7 @@
 #   - is_strong_exceptional_pair  check Hom(E,F) free + Ext^{>0}(E,F)=0
 #   - is_exceptional_sequence   pairwise exceptionality
 #   - is_strong_exceptional_sequence  pairwise strong exceptionality
-#   - is_full_exceptional_sequence    check length = χ(X)
+#   - is_full_length_exceptional_sequence  exceptional of length χ(X)
 #
 #   Standard collections
 #   - beilinson_collection      O, O(1), ..., O(n) on ℙⁿ
@@ -20,7 +20,7 @@
 
 export is_exceptional, is_exceptional_pair, is_strong_exceptional_pair
 export is_exceptional_sequence, is_strong_exceptional_sequence
-export is_full_exceptional_sequence
+export is_full_length_exceptional_sequence
 export beilinson_collection, beilinson_collection_dual
 export kapranov_collection
 export schur_functor, kapranov_bundles_grassmannian
@@ -188,21 +188,20 @@ function is_strong_exceptional_sequence(Es::Vector{<:CompletelyReducibleBundle})
 end
 
 """
-    is_full_exceptional_sequence(Es::Vector{<:CompletelyReducibleBundle},
-                                  X::PartialFlagVariety) -> Bool
+    is_full_length_exceptional_sequence(Es::AbstractVector{<:Bundle},
+                                        X::Union{PartialFlagVariety,ZeroLocus}) -> Union{Bool,Missing}
 
-Check whether `Es` is a **full exceptional sequence** on `X`.
+Check whether `Es` is an exceptional sequence on `X` that has the length of a
+full one: the topological Euler characteristic ``\\chi(X)``. For
+``\\mathrm{G}/\\mathrm{P}`` this is the number of Schubert cells, the rank of the
+Grothendieck group.
 
-Necessary condition used: the sequence is exceptional and its length equals
-the Euler characteristic ``\\chi(X) = \\sum_i b_{2i}`` (which for ``\\mathrm{G}/\\mathrm{P}`` equals
-the total number of Schubert cells / the number of T-fixed points).
+A full exceptional sequence has this length, but the test does not certify
+fullness in the derived category.
 
-For ``\\mathrm{G}/\\mathrm{P}``, which has only even cohomology, ``\\chi(X) = \\sum b_i``.
-
-!!! note
-    This is a necessary, not sufficient, condition for fullness.
-    It verifies the K-theoretic Grothendieck group rank (a necessary
-    numerical condition), not fullness in the derived category.
+Return `false` if the length differs. Otherwise return the result of
+[`is_exceptional_sequence`](@ref), which is `missing` if exceptionality is
+undecided.
 
 # Examples
 ```jldoctest
@@ -212,16 +211,15 @@ julia> X = projective_space(3);
 
 julia> Es = [line_bundle(X, k) for k in 0:3];
 
-julia> is_full_exceptional_sequence(Es, X)
+julia> is_full_length_exceptional_sequence(Es, X)
 true
 ```
 """
-function is_full_exceptional_sequence(
-  Es::Vector{<:CompletelyReducibleBundle},
-  X::PartialFlagVariety,
+function is_full_length_exceptional_sequence(
+  Es::AbstractVector{<:Bundle},
+  X::Union{PartialFlagVariety,ZeroLocus},
 )
-  χ = euler_characteristic(X)
-  length(Es) == χ || return false
+  length(Es) == euler_characteristic(X) || return false
   return is_exceptional_sequence(Es)
 end
 
@@ -352,7 +350,7 @@ julia> Es = kapranov_collection(X);
 julia> length(Es)
 6
 
-julia> is_full_exceptional_sequence(Es, X)
+julia> is_full_length_exceptional_sequence(Es, X)
 true
 ```
 """

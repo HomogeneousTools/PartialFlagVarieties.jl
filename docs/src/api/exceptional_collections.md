@@ -16,7 +16,7 @@ is_exceptional_pair
 is_strong_exceptional_pair
 is_exceptional_sequence
 is_strong_exceptional_sequence
-is_full_exceptional_sequence
+is_full_length_exceptional_sequence
 ```
 
 ## Filtered bundles

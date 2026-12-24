@@ -52,7 +52,7 @@ Es = beilinson_collection(X4)
 println("Collection: ⟨O, O(1), O(2), O(3), O(4)⟩")
 println("  Length          : ", length(Es))
 println("  χ(ℙ⁴)           : ", euler_characteristic(X4))
-println("  full exc. seq.  : ", is_full_exceptional_sequence(Es, X4))
+println("  full length     : ", is_full_length_exceptional_sequence(Es, X4))
 println("  strong exc. seq.: ", is_strong_exceptional_sequence(Es))
 println()
 
@@ -66,7 +66,7 @@ Ed = beilinson_collection_dual(X4)
 bundle_names = ["Ω⁴(4)", "Ω³(3)", "Ω²(2)", "Ω¹(1)", "O"]
 println("Collection: ⟨Ω⁴(4), Ω³(3), Ω²(2), Ω(1), O⟩")
 println("  Ranks           : ", [rank(E) for E in Ed])
-println("  full exc. seq.  : ", is_full_exceptional_sequence(Ed, X4))
+println("  full length     : ", is_full_length_exceptional_sequence(Ed, X4))
 println("  strong exc. seq.: ", is_strong_exceptional_sequence(Ed))
 println()
 
@@ -82,13 +82,13 @@ for (i, n) in enumerate([3, 4, 5])
   Q = quadric(n)
   Es = kapranov_collection(Q)
   chi = euler_characteristic(Q)
-  full = is_full_exceptional_sequence(Es, Q)
+  full = is_full_length_exceptional_sequence(Es, Q)
   strong = is_strong_exceptional_sequence(Es)
   quadric_data[i, :] = ["Q^$n", chi, length(Es), full, strong]
 end
 pretty_table(
   quadric_data;
-  column_labels=["Variety", "χ", "length", "full exc.", "strong exc."],
+  column_labels=["Variety", "χ", "length", "full length", "strong exc."],
   alignment=[:l, :c, :c, :c, :c],
 )
 
@@ -125,12 +125,12 @@ for (i, (k, n)) in enumerate([(2, 4), (2, 5), (2, 6), (3, 6)])
   X = Gr(k, n)
   Es = kapranov_bundles_grassmannian(X)
   chi = euler_characteristic(X)
-  full = is_full_exceptional_sequence(Es, X)
+  full = is_full_length_exceptional_sequence(Es, X)
   strong = is_strong_exceptional_sequence(Es)
   grass_data[i, :] = ["Gr($k,$n)", chi, length(Es), full, strong]
 end
 pretty_table(
   grass_data;
-  column_labels=["Variety", "χ", "length", "full exc.", "strong exc."],
+  column_labels=["Variety", "χ", "length", "full length", "strong exc."],
   alignment=[:l, :c, :c, :c, :c],
 )
