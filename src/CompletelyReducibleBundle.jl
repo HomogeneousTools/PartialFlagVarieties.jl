@@ -482,31 +482,102 @@ function picard_degrees(E::CompletelyReducibleBundle)
 end
 
 """
-    is_ample_line_bundle(E::CompletelyReducibleBundle) -> Bool
+    is_ample(E::CompletelyReducibleBundle) -> Bool
 
-Whether `E` is an ample line bundle: rank 1 with strictly positive degree
-at every marked node.  Returns `false` for bundles of rank different
-from 1.  The restriction of an ample line bundle to a subvariety is again
-ample.
+Whether `E` is ample. Each irreducible summand must have strictly positive
+ambient highest-weight coordinates at every marked Dynkin node. Its
+coordinates at the unmarked nodes are already nonnegative by Levi dominance.
+For a line bundle these coordinates are its [`picard_degrees`](@ref).
+The zero bundle is ample by convention.
+
+This is the completely reducible case of Snow's ampleness criterion
+(*Homogeneous vector bundles*, Corollary 8.5). Sufficiency follows by twisting
+a globally generated bundle by the ample line bundle with degree one at each
+marked node. Necessity follows by restricting to the simple Schubert curves:
+the minimum splitting degree on the curve for node `i` is the `i`th coordinate
+of the summand's highest weight.
 
 # Examples
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = Gr(2, 4);
+julia> X = Gr(2, 5); Udual = dual(universal_subbundle(X));
 
-julia> is_ample_line_bundle(line_bundle(X, 1))
+julia> is_ample(Udual)
+false
+
+julia> is_ample(twist(Udual, 1))
 true
 
-julia> is_ample_line_bundle(structure_sheaf(X))
-false
-
-julia> is_ample_line_bundle(universal_subbundle(X))
-false
+julia> is_ample(tangent_bundle(projective_space(3)))
+true
 ```
 """
-function is_ample_line_bundle(E::CompletelyReducibleBundle)
-  rank(E) == 1 && all(>(0), picard_degrees(E))
+function is_ample(E::CompletelyReducibleBundle)
+  marked = marked_nodes(variety(E))
+  all(components(E)) do component
+    weight = coefficients(p_dominant_weight(component))
+    all(i -> weight[i] > 0, marked)
+  end
+end
+
+"""
+    ampleness_index(E::CompletelyReducibleBundle) -> Int
+
+Return the least nonnegative integer `k` for which `E` is `k`-ample in the
+sense of Sommese. The bundle must be globally generated: throw `ArgumentError`
+if an irreducible summand's ambient highest weight is not dominant.
+The zero bundle has index zero by convention.
+
+For an irreducible summand of highest weight ``\\lambda``, Snow's formula
+reduces to counting positive non-Levi roots ``\\alpha`` with
+``\\langle\\lambda,\\alpha^\\vee\\rangle=0``. The index of a direct sum is the
+maximum of the indices of its summands. In particular, index zero is
+equivalent to [`is_ample`](@ref), and a nonzero trivial bundle has index
+[`dimension`](@ref) of its base.
+
+This uses [Snow's *On the ampleness of homogeneous vector bundles*](https://doi.org/10.1090/S0002-9947-1986-0825723-9),
+Section 2 (1986), equivalently *Homogeneous vector bundles*, Theorem 8.3, specialized
+to completely reducible globally generated bundles. Here `k` bounds the
+fiber dimensions of the morphism defined by the tautological line bundle on
+the projective bundle.
+
+# Examples
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> X = Gr(2, 5);
+
+julia> ampleness_index(dual(universal_subbundle(X)))
+3
+
+julia> ampleness_index(universal_quotient_bundle(X))
+4
+
+julia> ampleness_index(tangent_bundle(X))
+2
+
+julia> ampleness_index(twist(dual(universal_subbundle(X)), 1))
+0
+```
+"""
+function ampleness_index(E::CompletelyReducibleBundle)
+  all(component -> is_dominant(p_dominant_weight(component)), components(E)) || throw(
+    ArgumentError(
+      "ampleness_index requires a globally generated bundle: " *
+      "every summand must have a dominant ambient highest weight.",
+    ),
+  )
+  roots = positive_nonparabolic_roots(marked_dynkin_type(variety(E)))
+  maximum(components(E); init=0) do component
+    weight = coefficients(p_dominant_weight(component))
+    count(roots) do root
+      support = coefficients(root)
+      # Dominance makes the coroot pairing nonnegative. It vanishes exactly
+      # when the weight is zero on the support of the root (or its coroot).
+      all(i -> iszero(support[i]) || iszero(weight[i]), eachindex(weight))
+    end
+  end
 end
 
 """
@@ -729,12 +800,12 @@ julia> K = canonical_bundle(X);
 julia> rank(K)
 1
 
-julia> cohomology(K)[1]  # H¹(ℙ¹, 𝒪(-2)) = 1
+julia> cohomology(K)[1]
 1
 
 julia> K2 = canonical_bundle(projective_space(4));
 
-julia> cohomology(K2)[4]  # H⁴(ℙ⁴, 𝒪(-5)) = 1
+julia> cohomology(K2)[4]
 1
 ```
 """
@@ -768,12 +839,12 @@ julia> L = anticanonical_bundle(X);
 julia> rank(L)
 1
 
-julia> cohomology(L)[0]  # H⁰(ℙ¹, 𝒪(2)) = 3
+julia> cohomology(L)[0]
 3
 
 julia> L2 = anticanonical_bundle(projective_space(4));
 
-julia> cohomology(L2)[0]  # H⁰(ℙ⁴, 𝒪(5)) = 126
+julia> cohomology(L2)[0]
 126
 ```
 """

@@ -17,6 +17,7 @@ module PartialFlagVarieties
 
 using Semisimple
 using LRUCache
+using OffsetArrays: OffsetMatrix, OffsetVector
 using Preferences
 using PrettyTables
 using StaticArrays
@@ -60,6 +61,7 @@ include("ZeroLoci.jl")
 include("ZeroLocusBundles.jl")
 include("Labels.jl")
 include("ExceptionalCollections.jl")
+include("CompleteIntersections.jl")
 include("Hodge.jl")
 include("CacheConfig.jl")
 include("SpectralSequence.jl")
@@ -89,16 +91,17 @@ export parse_dynkin_type, sub_dynkin_type, sub_dynkin_ordering
 export graded_pieces, total_bundle, filtered_tangent_bundle, filtered_cotangent_bundle
 export n_filtration_steps
 export universal_subbundle, universal_quotient_bundle, spinor_bundle
-export is_ample_line_bundle
+export is_ample, ampleness_index
 export is_orthogonal_grassmannian, is_projective_space, is_quadric
 export tautological_bundles, universal_subbundles
 export hodge_numbers, twisted_hodge_numbers, hochschild_cohomology
 export PolyvectorParallelogram
 export ZeroLocus, ZeroLocusBundle, zero_locus, ambient_variety, defining_bundle, is_sublocus
+export is_complete_intersection
 export restrict
 export codimension, normal_bundle, conormal_bundle
 export koszul_terms
-export is_calabi_yau, is_strict_calabi_yau, is_strongly_fano
+export is_calabi_yau, is_strict_calabi_yau, is_strongly_fano, is_rigid
 export solve_ses_cohomology, solve_koszul_filtration
 export AffineExpr, is_determined, is_zero_expr, symbolic_variable
 export solve_ses_cohomology_symbolic, solve_koszul_filtration_symbolic
@@ -172,6 +175,7 @@ end
     Z = zero_locus(L)
     euler_characteristic(Z)
     hodge_numbers(Z)
+    betti_numbers(Z)
   end
 end
 

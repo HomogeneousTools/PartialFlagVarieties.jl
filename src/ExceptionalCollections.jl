@@ -26,7 +26,10 @@ export kapranov_collection
 export schur_functor, kapranov_bundles_grassmannian
 
 const _SEQUENCE_STATUS_CACHE = let b = _default_cache_budget()
-  LRU{Tuple{Vector{CompletelyReducibleBundle},CompletelyReducibleBundle},Tuple{Bool,Bool}}(;
+  LRU{
+    Tuple{Vector{CompletelyReducibleBundle},CompletelyReducibleBundle},
+    NTuple{2,Union{Bool,Missing}},
+  }(;
     maxsize=_cache_maxsize(b, _DEFAULT_STRUCTURAL_FRAC * 0.1),
     by=Base.summarysize,
   )
@@ -91,8 +94,7 @@ true
 """
 function is_exceptional_pair(E::CompletelyReducibleBundle, F::CompletelyReducibleBundle)
   # Ext^i(F, E) = H^i(F^∨ ⊗ E)
-  FvE = dual(F) ⊗ E
-  return iszero(cohomology(FvE))
+  return is_acyclic(dual(F) ⊗ E)
 end
 
 """
@@ -600,28 +602,28 @@ end
 # ═══════════════════════════════════════════════════════════════════════════════
 
 """
-    is_exceptional(E::CompletelyReducibleBundle, Z::ZeroLocus) -> Bool
+    is_exceptional(E::CompletelyReducibleBundle, Z::ZeroLocus) -> Union{Bool,Missing}
 
 Check whether the restriction ``\\mathcal{E}|_Z`` is an exceptional object on the
 zero locus ``Z``.
 
-Computes ``\\operatorname{Ext}^\\vee(\\mathcal{E}|_Z, \\mathcal{E}|_Z) = \\mathrm{H}^\\bullet(Z, \\mathcal{E}^\\vee \\otimes \\mathcal{E}|_Z)``
-via the Koszul resolution and checks that ``\\operatorname{Hom} = \\mathbb{C}``
-and all higher Ext groups vanish.
+Return `true` if the self-Ext groups have dimensions ``(1,0,\\ldots,0)``,
+`false` if these dimensions are ruled out, and `missing` if the Koszul
+computation is inconclusive.
 """
 function is_exceptional(E::CompletelyReducibleBundle, Z::ZeroLocus)
-  endomorphism_bundle = dual(E) ⊗ E
-  H = cohomology(restrict(Z, endomorphism_bundle))
-  is_determined(H) || @warn "Cohomology underdetermined for self-Ext"
-  H[0] == 1 && all(H[i] == 0 for i in 1:dimension(Z))
+  H = cohomology(restrict(Z, dual(E) ⊗ E))
+  return _matches_cohomology(H.entries, 1)
 end
 
 """
     is_exceptional_pair(E::CompletelyReducibleBundle, F::CompletelyReducibleBundle,
-                        Z::ZeroLocus) -> Bool
+                        Z::ZeroLocus) -> Union{Bool,Missing}
 
 Check whether ``(\\mathcal{E}|_Z, \\mathcal{F}|_Z)`` is an exceptional pair on the zero locus ``Z``:
 ``\\operatorname{RHom}(\\mathcal{F}|_Z, \\mathcal{E}|_Z) = 0``.
+
+Return `missing` if [`is_acyclic`](@ref) cannot decide vanishing.
 """
 function is_exceptional_pair(
   E::CompletelyReducibleBundle,
@@ -629,27 +631,28 @@ function is_exceptional_pair(
   Z::ZeroLocus,
 )
   # Ext^i(F|_Z, E|_Z) = H^i(Z, (F^∨ ⊗ E)|_Z)
-  hom_bundle = dual(F) ⊗ E
-  H = cohomology(restrict(Z, hom_bundle))
-  is_determined(H) || @warn "Cohomology underdetermined for exceptional pair"
-  all(H[i] == 0 for i in 0:dimension(Z))
+  return is_acyclic(restrict(Z, dual(F) ⊗ E))
 end
 
 """
     is_strong_exceptional_pair(E::CompletelyReducibleBundle, F::CompletelyReducibleBundle,
-                                Z::ZeroLocus) -> Bool
+                                Z::ZeroLocus) -> Union{Bool,Missing}
 
 Check whether ``(\\mathcal{E}|_Z, \\mathcal{F}|_Z)`` is a strong exceptional pair on ``Z``:
 ``\\operatorname{RHom}(\\mathcal{F}|_Z, \\mathcal{E}|_Z) = 0`` and
 ``\\operatorname{Ext}^{>0}(\\mathcal{E}|_Z, \\mathcal{F}|_Z) = 0``.
+
+Return `false` if either condition fails and `missing` if neither fails
+but at least one is undecided.
 """
 function is_strong_exceptional_pair(
   E::CompletelyReducibleBundle,
   F::CompletelyReducibleBundle,
   Z::ZeroLocus,
 )
-  is_exceptional_pair(E, F, Z) || return false
-  _has_no_positive_exts(E, F, Z)
+  pair = is_exceptional_pair(E, F, Z)
+  pair === false && return false
+  return pair & _has_no_positive_exts(E, F, Z)
 end
 
 function _has_no_positive_exts(
@@ -657,10 +660,8 @@ function _has_no_positive_exts(
   F::CompletelyReducibleBundle,
   Z::ZeroLocus,
 )
-  hom_bundle = dual(E) ⊗ F
-  H = cohomology(restrict(Z, hom_bundle))
-  is_determined(H) || @warn "Cohomology underdetermined for strong pair"
-  all(H[i] == 0 for i in 1:dimension(Z))
+  H = cohomology(restrict(Z, dual(E) ⊗ F))
+  return _matches_cohomology(@view(H.entries[2:end]), 0)
 end
 
 # Content-based key: the bundles determine the answer, and the defining
@@ -682,19 +683,24 @@ function _exceptional_sequence_status_uncached(
   Es::Vector{<:CompletelyReducibleBundle},
   Z::ZeroLocus,
 )
-  n = length(Es)
-  all(is_exceptional(Es[i], Z) for i in 1:n) || return (false, false)
-  all(is_exceptional_pair(Es[i], Es[j], Z) for i in 1:n for j in (i + 1):n) ||
-    return (false, false)
-  strong = all(_has_no_positive_exts(Es[i], Es[j], Z) for i in 1:n for j in (i + 1):n)
-  (true, strong)
+  objects = all(is_exceptional(E, Z) for E in Es)
+  objects === false && return (false, false)
+
+  pairs = ((Es[i], Es[j]) for i in eachindex(Es) for j in (i + 1):length(Es))
+  exceptional = objects & all(is_exceptional_pair(E, F, Z) for (E, F) in pairs)
+  exceptional === false && return (false, false)
+
+  strong = exceptional & all(_has_no_positive_exts(E, F, Z) for (E, F) in pairs)
+  return (exceptional, strong)
 end
 
 """
     is_exceptional_sequence(Es::Vector{<:CompletelyReducibleBundle},
-                            Z::ZeroLocus) -> Bool
+                            Z::ZeroLocus) -> Union{Bool,Missing}
 
 Check whether the restrictions ``\\mathcal{E}_i|_Z`` form an exceptional sequence on ``Z``.
+If any object or pair fails its test, return `false`. Otherwise return
+`true` if all tests succeed and `missing` if any is undecided.
 """
 function is_exceptional_sequence(
   Es::Vector{<:CompletelyReducibleBundle},
@@ -705,9 +711,11 @@ end
 
 """
     is_strong_exceptional_sequence(Es::Vector{<:CompletelyReducibleBundle},
-                                    Z::ZeroLocus) -> Bool
+                                    Z::ZeroLocus) -> Union{Bool,Missing}
 
 Check whether the restrictions ``\\mathcal{E}_i|_Z`` form a strong exceptional sequence on ``Z``.
+Return `false` if exceptionality fails or a higher forward Ext group is
+provably nonzero. Return `missing` if the remaining checks are inconclusive.
 """
 function is_strong_exceptional_sequence(
   Es::Vector{<:CompletelyReducibleBundle},
