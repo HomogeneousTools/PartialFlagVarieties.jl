@@ -8,7 +8,7 @@ export marked_dynkin_diagram
 export is_exceptional_type
 
 """
-    MarkedDynkinType(DT::Type{<:DynkinType}, marked)
+    MarkedDynkinType(DT::DynkinType, marked)
 
 Runtime description of a partial flag variety ``\\mathrm{G}/\\mathrm{P}``, given by a Dynkin type
 `DT` and the tuple of marked simple roots defining the parabolic subgroup ``\\mathrm{P}``.
@@ -21,7 +21,7 @@ are cached on first use.
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> mdt = MarkedDynkinType(TypeA{4}, (2,));
+julia> mdt = MarkedDynkinType(TypeA(4), (2,));
 
 julia> marked_nodes(mdt)
 (2,)
@@ -31,66 +31,30 @@ julia> unmarked_nodes(mdt)
 ```
 """
 struct MarkedDynkinType
-  dynkin::DataType
+  dynkin::DynkinType
   marked::Tuple{Vararg{Int}}
 
-  function MarkedDynkinType(dynkin::DataType, marked::Tuple{Vararg{Int}})
-    dynkin <: DynkinType || throw(ArgumentError("Expected a Dynkin type, got $dynkin"))
-    dynkin = _canonical_dynkin_type(dynkin)
-
+  function MarkedDynkinType(dynkin::DynkinType, marked::Tuple{Vararg{Int}})
+    marked = Tuple(sort!(collect(Int, marked)))
     R = rank(dynkin)
     for m in marked
-      1 <= m <= R || throw(
-        ArgumentError(
-          "Marked node $m is out of range for $(Semisimple._type_name(dynkin)) (rank $R)"
-        ),
-      )
+      1 <= m <= R ||
+        throw(ArgumentError("Marked node $m is out of range for $dynkin (rank $R)"))
     end
-
-    issorted(marked) || throw(ArgumentError("Marked nodes must be sorted, got $marked"))
-    length(unique(marked)) == length(marked) || throw(ArgumentError(
-      "Marked nodes must be distinct, got $marked"
-    ))
-
+    allunique(marked) ||
+      throw(ArgumentError("Marked nodes must be distinct, got $marked"))
     new(dynkin, marked)
   end
 end
-
-_canonical_dynkin_type(::Type{DT}) where {DT<:SimpleDynkinType} = DT
-
-function _canonical_dynkin_type(::Type{DT}) where {DT<:ProductDynkinType}
-  factors = DataType[]
-  for factor in DT.parameters[1].parameters
-    canonical = _canonical_dynkin_type(factor)
-    if canonical <: SimpleDynkinType
-      push!(factors, canonical)
-    else
-      append!(factors, canonical.parameters[1].parameters)
-    end
-  end
-  ProductDynkinType{Tuple{factors...}}
-end
-
-function MarkedDynkinType(::Type{DT}, marked::Tuple{Vararg{Int}}) where {DT<:DynkinType}
-  marked_int = Tuple(sort(collect(marked)))
-  invoke(MarkedDynkinType, Tuple{DataType,Tuple{Vararg{Int}}}, DT, marked_int)
-end
-
-function MarkedDynkinType(::Type{DT}, marked::Tuple) where {DT<:DynkinType}
-  marked_int = Tuple(sort!(collect(Int, marked)))
-  invoke(MarkedDynkinType, Tuple{DataType,Tuple{Vararg{Int}}}, DT, marked_int)
-end
-
-MarkedDynkinType(::Type{DT}, marked::Vector{<:Integer}) where {DT<:DynkinType} =
-  MarkedDynkinType(DT, Tuple(marked))
-
-MarkedDynkinType(::Type{DT}, marked::Integer) where {DT<:DynkinType} = MarkedDynkinType(
-  DT, (Int(marked),)
-)
+MarkedDynkinType(dt::DynkinType, marked::Tuple) =
+  MarkedDynkinType(dt, Tuple(collect(Int, marked)))
+MarkedDynkinType(dt::DynkinType, marked::Vector{<:Integer}) =
+  MarkedDynkinType(dt, Tuple(marked))
+MarkedDynkinType(dt::DynkinType, marked::Integer) = MarkedDynkinType(dt, (Int(marked),))
 
 struct _MarkedDynkinData
   unmarked::Tuple{Vararg{Int}}
-  levi::Union{Nothing,DataType}
+  levi::Union{Nothing,DynkinType}
   levi_permutation::Tuple{Vararg{Int}}
   central_scaling_factor::Int
   decomposition_matrix::Matrix{Rational{Int}}
@@ -144,9 +108,9 @@ _mdt_data(mdt::MarkedDynkinType) =
   end
 
 """
-    dynkin_type(mdt::MarkedDynkinType) -> Type{<:DynkinType}
+    dynkin_type(mdt::MarkedDynkinType) -> DynkinType
 
-Return the ambient Dynkin type of `mdt` (e.g. `TypeA{4}` for ``\\mathrm{A}_4``).
+Return the ambient Dynkin type of `mdt` (e.g. `TypeA(4)` for ``\\mathrm{A}_4``).
 """
 dynkin_type(mdt::MarkedDynkinType) = mdt.dynkin
 
@@ -179,7 +143,7 @@ the number of marked nodes ``|I|``. This also equals the Picard rank
 central_rank(mdt::MarkedDynkinType) = length(marked_nodes(mdt))
 
 """
-    levi_type(mdt::MarkedDynkinType) -> Union{Nothing, Type{<:DynkinType}}
+    levi_type(mdt::MarkedDynkinType) -> Union{Nothing, DynkinType}
 
 Return the Dynkin type of the semisimple part ``[\\mathrm{L}, \\mathrm{L}]`` of the Levi factor,
 or `nothing` when all nodes are marked (the full flag variety ``\\mathrm{G}/\\mathrm{B}``, where
@@ -274,7 +238,7 @@ function positive_nonparabolic_roots(mdt::MarkedDynkinType)
   RS = RootSystem(dynkin_type(mdt))
   filter(
     α -> _nonparabolic_height(coefficients(α), marked_nodes(mdt)) > 0,
-    collect(positive_roots(RS)),
+    positive_roots(RS),
   )
 end
 
@@ -288,7 +252,7 @@ function positive_parabolic_roots(mdt::MarkedDynkinType)
   RS = RootSystem(dynkin_type(mdt))
   filter(
     α -> _nonparabolic_height(coefficients(α), marked_nodes(mdt)) == 0,
-    collect(positive_roots(RS)),
+    positive_roots(RS),
   )
 end
 
@@ -316,7 +280,7 @@ end
 
 function Base.show(io::IO, mdt::MarkedDynkinType)
   print(
-    io, "$(Semisimple._type_name(dynkin_type(mdt))) / P_{$(join(marked_nodes(mdt), ","))}"
+    io, "$(dynkin_type(mdt)) / P_{$(join(marked_nodes(mdt), ","))}"
   )
 end
 
@@ -330,17 +294,17 @@ function marked_dynkin_diagram(mdt::MarkedDynkinType)
   DT = dynkin_type(mdt)
   marked = marked_nodes(mdt)
 
-  if DT <: SimpleDynkinType
+  if is_simple(DT)
     # D and E types have their own two-dimensional layouts.
-    DT <: TypeD && return _marked_diagram_D(DT, marked)
-    DT <: TypeE && return _marked_diagram_E(DT, marked)
+    isfam(DT, 'D') && return _marked_diagram_D(DT, marked)
+    isfam(DT, 'E') && return _marked_diagram_E(DT, marked)
   end
 
   diagram = string(dynkin_diagram(DT))
   lines = split(diagram, '\n')
   marked_set = Set(marked)
 
-  if DT <: SimpleDynkinType
+  if is_simple(DT)
     node_line = lines[1]
     result_chars = collect(node_line)
     node_idx = 0
@@ -359,7 +323,7 @@ function marked_dynkin_diagram(mdt::MarkedDynkinType)
   diagram * "\n(marked: $(join(marked, ", ")))"
 end
 
-function _marked_diagram_D(::Type{DT}, marked) where {DT<:TypeD}
+function _marked_diagram_D(DT::DynkinType, marked)
   N = rank(DT)
   marked_set = Set(marked)
   node_char(i) = i in marked_set ? '×' : '○'
@@ -376,7 +340,7 @@ function _marked_diagram_D(::Type{DT}, marked) where {DT<:TypeD}
   prefix * "\n" * fork * "\n" * main * "\n" * main_labels
 end
 
-function _marked_diagram_E(::Type{DT}, marked) where {DT<:TypeE}
+function _marked_diagram_E(DT::DynkinType, marked)
   N = rank(DT)
   marked_set = Set(marked)
   node_char(i) = i in marked_set ? '×' : '○'
@@ -397,7 +361,7 @@ Base.:(==)(a::MarkedDynkinType, b::MarkedDynkinType) =
 Base.hash(mdt::MarkedDynkinType, h::UInt) = hash((dynkin_type(mdt), marked_nodes(mdt)), h)
 
 """
-    is_exceptional_type(DT::Type{<:DynkinType}) -> Bool
+    is_exceptional_type(DT::DynkinType) -> Bool
 
 Return `true` if the Dynkin type contains an exceptional simple factor
 (``\\mathrm{E}_6``, ``\\mathrm{E}_7``, ``\\mathrm{E}_8``, ``\\mathrm{F}_4``, or ``\\mathrm{G}_2``).
@@ -410,20 +374,18 @@ See [`is_exceptional_type(X::PartialFlagVariety)`](@ref) for the note on how
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> is_exceptional_type(TypeE{6})
+julia> is_exceptional_type(TypeE(6))
 true
 ```
 
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> is_exceptional_type(ProductDynkinType{Tuple{TypeA{3}, TypeG2}})
+julia> is_exceptional_type(ProductDynkinType(TypeA(3), TypeG2))
 true
 ```
 """
-is_exceptional_type(DT::Type{<:SimpleDynkinType}) = DT <: Union{TypeE,TypeF4,TypeG2}
-is_exceptional_type(DT::Type{<:ProductDynkinType}) =
-  any(is_exceptional_type, DT.parameters[1].parameters)
+is_exceptional_type(DT::DynkinType) = any(f -> first(f) in ('E', 'F', 'G'), DT.factors)
 
 """
     is_exceptional_type(mdt::MarkedDynkinType) -> Bool
@@ -439,7 +401,7 @@ See [`is_exceptional_type(X::PartialFlagVariety)`](@ref) for the note on how
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> mdt = MarkedDynkinType(TypeE{6}, (2,));
+julia> mdt = MarkedDynkinType(TypeE(6), (2,));
 
 julia> is_exceptional_type(mdt)
 true

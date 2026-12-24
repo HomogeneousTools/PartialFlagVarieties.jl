@@ -21,7 +21,7 @@ either a Dynkin type or a Dynkin-type string:
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{3}, (1, 3));
+julia> X = partial_flag_variety(TypeA(3), (1, 3));
 
 julia> picard_rank(X)
 2

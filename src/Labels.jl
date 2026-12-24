@@ -14,20 +14,11 @@ using ZeroLocus62: Factor, encode_label, decode_label
 # ═══════════════════════════════════════════════════════════════════════════════
 
 """
-    _simple_dynkin_family(DT::Type{<:SimpleDynkinType}) -> Char
+    _simple_dynkin_family(DT::DynkinType) -> Char
 
 Return the Dynkin family letter for a simple Dynkin type.
 """
-function _simple_dynkin_family(::Type{DT}) where {DT<:SimpleDynkinType}
-  DT <: TypeA && return 'A'
-  DT <: TypeB && return 'B'
-  DT <: TypeC && return 'C'
-  DT <: TypeD && return 'D'
-  DT <: TypeE && return 'E'
-  DT == TypeF4 && return 'F'
-  DT == TypeG2 && return 'G'
-  error("Unknown simple Dynkin type: $DT")
-end
+_simple_dynkin_family(DT::DynkinType) = first(only(DT.factors))
 
 """
     _mdt_to_factors(mdt::MarkedDynkinType) -> Vector{Factor}
@@ -38,12 +29,11 @@ product type the marked nodes are partitioned by cumulative rank offsets.
 """
 function _mdt_to_factors(mdt::MarkedDynkinType)
   DT = dynkin_type(mdt)
-  simple_factors = _flatten_dynkin_factors(DT)
   marked = marked_nodes(mdt)
 
   factors = Factor[]
   offset = 0
-  for sf in simple_factors
+  for sf in simple_factors(DT)
     r = rank(sf)
     local_marked = [m - offset for m in marked if offset < m <= offset + r]
     mask = foldl(|, (1 << (m - 1) for m in local_marked); init=0)
@@ -68,7 +58,7 @@ Convert a vector of `ZeroLocus62.Factor` objects back to a `MarkedDynkinType`.
 function _factors_to_mdt(factors::Vector{Factor})
   length(factors) >= 1 || throw(ArgumentError("Need at least one factor"))
 
-  DT = parse_dynkin_type(join(("$(f.group)$(f.rank)" for f in factors), "x"))
+  DT = DynkinType([(f.group, f.rank) for f in factors])
 
   global_marked = Int[]
   offset = 0
@@ -90,7 +80,7 @@ end
 Split a weight's coefficient vector into per-factor weight vectors.
 """
 function _weight_to_summand_row(λ::WeightLatticeElem, factor_ranks::Vector{Int})
-  coeffs = collect(Int, coefficients(λ))
+  coeffs = coefficients(λ)
   row = Vector{Vector{Int}}()
   offset = 1
   for r in factor_ranks
@@ -101,11 +91,11 @@ function _weight_to_summand_row(λ::WeightLatticeElem, factor_ranks::Vector{Int}
 end
 
 """
-    _summand_row_to_weight(row::Vector{Vector{Int}}, DT::DataType) -> WeightLatticeElem
+    _summand_row_to_weight(row::Vector{Vector{Int}}, DT::DynkinType) -> WeightLatticeElem
 
 Concatenate per-factor weight vectors into a single `WeightLatticeElem`.
 """
-function _summand_row_to_weight(row::Vector{Vector{Int}}, DT::DataType)
+function _summand_row_to_weight(row::Vector{Vector{Int}}, DT::DynkinType)
   coeffs = reduce(vcat, row)
   WeightLatticeElem(DT, coeffs)
 end

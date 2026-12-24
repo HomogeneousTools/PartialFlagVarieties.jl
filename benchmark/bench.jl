@@ -14,9 +14,6 @@ using BenchmarkTools
 using Printf
 using Dates
 using PartialFlagVarieties
-using Semisimple
-
-import Semisimple: borel_weil_bott
 
 # ─── CLI ────────────────────────────────────────────────────────────────────
 
@@ -74,13 +71,6 @@ function fmt_bytes(b)
   return @sprintf("%.1f GiB", b / 1024^3)
 end
 
-"""Clear all PartialFlagVarieties + Semisimple caches for cold benchmarking."""
-function clear_all_pfv_caches!()
-  Semisimple.clear_all_caches!()
-  PartialFlagVarieties.clear_caches!()
-  return nothing
-end
-
 println("PartialFlagVarieties.jl Benchmarks")
 println("="^80)
 
@@ -99,14 +89,13 @@ let
   E3 = exterior_power(T, 3)
   S2 = symmetric_power(S, 2)
   tp = tensor_product(S, universal_quotient_bundle(X))
-  H = dimensions(E3)
+  H = cohomology(E3)
   Z = zero_locus(2 * line_bundle(X, 1))
   hodge_numbers(Z)
   euler_characteristic(Z)
   cohomology(structure_sheaf(Z))
   hochschild_cohomology(X)
-  beilinson_collection(X)
-  is_strong_exceptional_sequence(beilinson_collection(X))
+  is_strong_exceptional_sequence(beilinson_collection(projective_space(3)))
   filtered_tangent_bundle(X)
   schur_functor(X, (2, 1))
   is_calabi_yau(zero_locus(line_bundle(X, 4)))
@@ -123,7 +112,7 @@ let
   OGr(3, 6)
   SGr(2, 4)
 end
-clear_all_pfv_caches!()
+PartialFlagVarieties.clear_caches!()
 println("  JIT warmup complete.\n")
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -136,7 +125,7 @@ header("1. Bundle algebra (cold)")
 # Each ∧ᵖT decomposes via multiexponents into IrrepLevi products calling Semisimple.jl
 
 function _bench_ext_power_tangent(X, p)
-  clear_all_pfv_caches!()
+  PartialFlagVarieties.clear_caches!()
   exterior_power(tangent_bundle(X), p)
 end
 
@@ -155,7 +144,7 @@ end
 
 # Symmetric powers of dual universal subbundle (used in Küchle families)
 function _bench_sym_power_subbundle(X, k)
-  clear_all_pfv_caches!()
+  PartialFlagVarieties.clear_caches!()
   symmetric_power(dual(universal_subbundle(X)), k)
 end
 
@@ -171,7 +160,7 @@ end
 
 # Tensor product of non-trivial bundles (cold — triggers Semisimple.jl tensor_product)
 function _bench_tensor_product(X)
-  clear_all_pfv_caches!()
+  PartialFlagVarieties.clear_caches!()
   S = dual(universal_subbundle(X))
   Q = universal_quotient_bundle(X)
   tensor_product(S, Q)
@@ -194,8 +183,8 @@ header("2. Cohomology (cold)")
 
 # Cohomology of exterior powers of tangent bundle (full BWB pipeline)
 function _bench_cohom_ext_tangent(X, p)
-  clear_all_pfv_caches!()
-  dimensions(exterior_power(tangent_bundle(X), p))
+  PartialFlagVarieties.clear_caches!()
+  cohomology(exterior_power(tangent_bundle(X), p))
 end
 
 for (label, X, p) in [
@@ -211,7 +200,7 @@ end
 
 # Bott vanishing search: ∧ᵖΩ(q) on adjoint varieties (from BottVanishing.jl)
 function _bench_bott_vanishing_sweep(X, q_max)
-  clear_all_pfv_caches!()
+  PartialFlagVarieties.clear_caches!()
   Ω = cotangent_bundle(X)
   d = dimension(X)
   total = 0
@@ -219,7 +208,7 @@ function _bench_bott_vanishing_sweep(X, q_max)
     Ωp = exterior_power(Ω, p)
     for q in 1:q_max
       Ωpq = twist(Ωp, 1, q)
-      H = dimensions(Ωpq)
+      H = cohomology(Ωpq)
       total += sum(H[i] for i in 0:d)
     end
   end
@@ -227,14 +216,14 @@ function _bench_bott_vanishing_sweep(X, q_max)
 end
 
 # B₃ adjoint (dim 9): sweep q=1..3 → 10×3 = 30 BWB calls
-let X = adjoint_variety(TypeB{3})
+let X = adjoint_variety(TypeB(3))
   _bench_bott_vanishing_sweep(X, 3)
   b = @benchmark _bench_bott_vanishing_sweep($X, 3) evals = 1 samples = 3
   report("Bott sweep adj B₃ (q≤3)", b; category="cohomology")
 end
 
 # B₄ adjoint (dim 16): sweep q=1..2 → 17×2 = 34 BWB calls
-let X = adjoint_variety(TypeB{4})
+let X = adjoint_variety(TypeB(4))
   _bench_bott_vanishing_sweep(X, 2)
   b = @benchmark _bench_bott_vanishing_sweep($X, 2) evals = 1 samples = 3
   report("Bott sweep adj B₄ (q≤2)", b; category="cohomology")
@@ -248,7 +237,7 @@ header("3. Hodge / Hochschild (cold)")
 
 # Hodge numbers on larger varieties (cold — forces full recomputation)
 function _bench_hodge(X)
-  clear_all_pfv_caches!()
+  PartialFlagVarieties.clear_caches!()
   hodge_numbers(X)
 end
 
@@ -264,7 +253,7 @@ end
 
 # Hochschild cohomology (polyvector parallelogram — many ext powers of T)
 function _bench_hochschild(X)
-  clear_all_pfv_caches!()
+  PartialFlagVarieties.clear_caches!()
   hochschild_cohomology(X)
 end
 
@@ -287,7 +276,7 @@ header("4. Exceptional collections (cold)")
 
 # Kapranov bundles on Gr(2,5): 10 bundles → 45 pair checks
 function _bench_kapranov_exc(X)
-  clear_all_pfv_caches!()
+  PartialFlagVarieties.clear_caches!()
   coll = kapranov_bundles_grassmannian(X)
   is_strong_exceptional_sequence(coll)
 end
@@ -314,7 +303,7 @@ end
 
 # Full exceptionality check on Gr(3,6): 20 bundles → 190 pair checks
 function _bench_kapranov_full(X)
-  clear_all_pfv_caches!()
+  PartialFlagVarieties.clear_caches!()
   coll = kapranov_bundles_grassmannian(X)
   is_full_exceptional_sequence(coll, X)
 end
@@ -333,7 +322,7 @@ header("5. Zero loci — Hodge numbers")
 
 # Quintic threefold: O(5) on ℙ⁴
 function _bench_zl_hodge(E)
-  clear_all_pfv_caches!()
+  PartialFlagVarieties.clear_caches!()
   Z = zero_locus(E)
   hodge_numbers(Z)
 end
@@ -386,13 +375,13 @@ let X = Gr(2, 7)
   report("Hodge(7·O(1) CY3 on Gr(2,7))", b; category="zero_loci")
 end
 
-# Fano threefold 1-10: (∧²U)³ on Gr(3,7) — rank 9, dim 12
+# Fano threefold 1-10: (∧²U*)³ on Gr(3,7) — rank 9, dim 12
 let X = Gr(3, 7)
   U = universal_subbundle(X)
-  E = 3 * exterior_power(U, 2)
+  E = 3 * exterior_power(dual(U), 2)
   _bench_zl_hodge(E)
   b = @benchmark _bench_zl_hodge($E) evals = 1 samples = 3
-  report("Hodge((∧²U)³ on Gr(3,7))", b; category="zero_loci")
+  report("Hodge((∧²U*)³ on Gr(3,7))", b; category="zero_loci")
 end
 
 # CY3 No.28 on Gr(3,8): (∧²S*)⁴ — rank 12, dim 15
@@ -420,7 +409,7 @@ header("6. Zero loci — cohomology on restriction")
 
 # Küchle-style: Fano index computation via restriction cohomology.
 function _bench_cohom_on_restriction(E, F)
-  clear_all_pfv_caches!()
+  PartialFlagVarieties.clear_caches!()
   Z = zero_locus(E)
   cohomology(restrict(Z, F))
 end
@@ -465,7 +454,7 @@ header("7. Zero loci on exceptional varieties")
 
 # CY3 on cayley plane: O(1)¹³ on OP² — heavy E₆ computation
 function _bench_cayley_cy(E)
-  clear_all_pfv_caches!()
+  PartialFlagVarieties.clear_caches!()
   Z = zero_locus(E)
   euler_characteristic(Z)
 end
@@ -485,13 +474,13 @@ header("8. End-to-end: Hochschild on G/P")
 
 # Full computation: for each p=0..dim, compute χ(∧ᵖT) via BWB
 function _bench_hochschild_e2e(X)
-  clear_all_pfv_caches!()
+  PartialFlagVarieties.clear_caches!()
   T = tangent_bundle(X)
   d = dimension(X)
   total = BigInt(0)
   for p in 0:d
     Ep = exterior_power(T, p)
-    H = dimensions(Ep)
+    H = cohomology(Ep)
     for i in 0:d
       total += H[i]
     end

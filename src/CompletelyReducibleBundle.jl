@@ -17,7 +17,7 @@ export det, determinant
 export picard_degrees
 export fano_index
 
-# Names from Lie, StaticArrays, Combinatorics are available via the parent module.
+# Names from Semisimple and Combinatorics are available via the parent module.
 
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Abstract Bundle type
@@ -270,7 +270,7 @@ Return the total rank (fiber dimension) of the bundle.
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{4}, (1,));
+julia> X = partial_flag_variety(TypeA(4), (1,));
 
 julia> rank(structure_sheaf(X))
 1
@@ -330,7 +330,7 @@ node. Shorthand for [`line_bundle(X, degrees)`](@ref).
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{3}, (1, 3));
+julia> X = partial_flag_variety(TypeA(3), (1, 3));
 
 julia> rank(O(X, [2, 1]))
 1
@@ -421,7 +421,7 @@ degree at the ``j``-th marked node.
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{3}, (1, 3));
+julia> X = partial_flag_variety(TypeA(3), (1, 3));
 
 julia> L = line_bundle(X, [2, 1]);
 
@@ -463,7 +463,7 @@ julia> picard_degrees(anticanonical_bundle(X))
 1-element Vector{Int64}:
  4
 
-julia> X2 = partial_flag_variety(TypeA{3}, (1, 3));
+julia> X2 = partial_flag_variety(TypeA(3), (1, 3));
 
 julia> picard_degrees(line_bundle(X2, [3, 2]))
 2-element Vector{Int64}:
@@ -533,9 +533,9 @@ Embed the weight `λ` into the ambient weight lattice of `DT` by placing its
 coefficients into the coordinate block determined by `offset`.
 """
 function _embed_ambient_weight(
-  ::Type{DT}, λ::WeightLatticeElem, offset::Int
-) where {DT<:DynkinType}
-  weight_coefficients = collect(Int, coefficients(λ))
+  DT::DynkinType, λ::WeightLatticeElem, offset::Int
+)
+  weight_coefficients = coefficients(λ)
   coordinate_range = _product_factor_range(rank(DT), length(weight_coefficients), offset)
   ambient_coefficients = zeros(Int, rank(DT))
   ambient_coefficients[coordinate_range] = weight_coefficients
@@ -824,7 +824,7 @@ Uses bilinearity: ``(\\bigoplus_i V_i) \\otimes (\\bigoplus_j \\mathrm{W}_j) = \
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{4}, (1,));
+julia> X = partial_flag_variety(TypeA(4), (1,));
 
 julia> E = tangent_bundle(X);
 
@@ -879,7 +879,7 @@ where ``\\alpha`` runs over compositions (multiexponents) of ``k`` in
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{4}, (1,));
+julia> X = partial_flag_variety(TypeA(4), (1,));
 
 julia> E = tangent_bundle(X);
 
@@ -1041,7 +1041,7 @@ For a direct sum ``\\mathcal{E} = \\bigoplus_i V_i``, we use:
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{4}, (1,));
+julia> X = partial_flag_variety(TypeA(4), (1,));
 
 julia> E = tangent_bundle(X);
 
@@ -1177,7 +1177,7 @@ Twist ``\\mathcal{E}`` by ``\\mathcal{O}(k)`` at the `i`-th marked node:
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{4}, (1,));
+julia> X = partial_flag_variety(TypeA(4), (1,));
 
 julia> E = structure_sheaf(X);
 

@@ -38,7 +38,7 @@ const _BWB_WEIGHT_CACHE = let b = _default_cache_budget()
 end
 
 """
-    borel_weil_bott(λ::WeightLatticeElem{DT,R}) -> Union{Nothing, Tuple{Int, WeightLatticeElem{DT,R}}}
+    borel_weil_bott(λ::WeightLatticeElem) -> Union{Nothing, Tuple{Int, WeightLatticeElem}}
 
 Apply the Borel–Weil–Bott theorem to the weight ``λ``.
 
@@ -52,13 +52,13 @@ reflecting to the dominant chamber), all cohomology vanishes and
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> borel_weil_bott(fundamental_weight(TypeA{2}, 1))
+julia> borel_weil_bott(fundamental_weight(TypeA(2), 1))
 (0, ω1)
 
-julia> borel_weil_bott(fundamental_weight(TypeA{2}, 1) * 0)
+julia> borel_weil_bott(fundamental_weight(TypeA(2), 1) * 0)
 (0, 0)
 
-julia> borel_weil_bott(-weyl_vector(TypeA{2})) === nothing
+julia> borel_weil_bott(-weyl_vector(TypeA(2))) === nothing
 true
 ```
 
@@ -71,23 +71,23 @@ vanishes, while a regular weight lands in a single positive degree:
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> borel_weil_bott(-fundamental_weight(TypeB{2}, 2)) === nothing  # μ = ω₁, singular
+julia> borel_weil_bott(-fundamental_weight(TypeB(2), 2)) === nothing  # μ = ω₁, singular
 true
 
-julia> borel_weil_bott(WeightLatticeElem(TypeB{2}, [1, -4]))          # regular: degree 2
+julia> borel_weil_bott(WeightLatticeElem(TypeB(2), [1, -4]))          # regular: degree 2
 (2, 0)
 ```
 """
-function borel_weil_bott(λ::WeightLatticeElem{DT,R}) where {DT,R}
+function borel_weil_bott(λ::WeightLatticeElem)
   # The absolute statement is the relative one with every node available, so the
   # fold lives in the two-argument method and this adds only the cache.
   get!(_BWB_WEIGHT_CACHE, λ) do
-    borel_weil_bott(λ, 1:R)
+    borel_weil_bott(λ, 1:length(λ.vec))
   end
 end
 
 """
-    borel_weil_bott(λ::WeightLatticeElem{DT,R}, nodes) -> Union{Nothing, Tuple{Int, WeightLatticeElem{DT,R}}}
+    borel_weil_bott(λ::WeightLatticeElem, nodes) -> Union{Nothing, Tuple{Int, WeightLatticeElem}}
 
 Apply the Borel–Weil–Bott theorem relative to the simple roots `nodes`, seeking
 the Weyl group element in ``\\mathrm{W}_S`` rather than in ``\\mathrm{W}_{\\mathrm{G}}``.
@@ -112,7 +112,7 @@ is ``\\mathrm{W}_S``-invariant and drops out.
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> λ = WeightLatticeElem(TypeA{2}, [-2, 1]);
+julia> λ = WeightLatticeElem(TypeA(2), [-2, 1]);
 
 julia> borel_weil_bott(λ)          # regular for G: one reflection
 (1, 0)
@@ -122,11 +122,7 @@ julia> borel_weil_bott(λ, (2,))    # already dominant for the second node alone
 ```
 """
 function borel_weil_bott(λ::WeightLatticeElem, nodes)
-  # Deliberately not `@nospecialize`, unlike the bundle loops further down: this
-  # is four lines and the compile cost sits in Semisimple's `@inline` fold, which
-  # specialises regardless.  Measured, annotating it saves no latency and costs
-  # throughput on both callers, the cached absolute one included.
-  ρ = weyl_vector(typeof(λ).parameters[1])
+  ρ = weyl_vector(λ.type)
   μ_dom, d = conjugate_dominant_weight_with_length(λ + ρ, nodes)
   any(s -> iszero(coefficients(μ_dom)[s]), nodes) ? nothing : (d, μ_dom - ρ)
 end
@@ -143,7 +139,7 @@ A degree-indexed container for sheaf cohomology or higher direct images.
 Entries are 0-indexed: `H[i]` returns ``\\mathrm{H}^i(\\mathrm{G}/\\mathrm{P}, \\mathcal{E})``.
 
 # Type parameter
-- `T = WeylCharacter{DT,R}`: entries are virtual characters of ``\\mathrm{G}``
+- `T = WeylCharacter`: entries are virtual characters of ``\\mathrm{G}``
 - `T = BigInt`: entries are dimensions
 - `T = AffineExpr`: entries are dimensions that may depend on undetermined
   induced-map ranks, as for [`FilteredBundle`](@ref) and
@@ -160,7 +156,7 @@ Julia's usual `1:length(H)` convention.
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{4}, (1,));
+julia> X = partial_flag_variety(TypeA(4), (1,));
 
 julia> E = structure_sheaf(X);
 
@@ -205,22 +201,8 @@ end
 #  Character-valued cohomology computation
 # ═══════════════════════════════════════════════════════════════════════════════
 
-"""
-    _weight_counts(comps, sentinel::WeightLatticeElem) -> Dict
-
-Count equal ambient weights in `comps` without specializing the caller on the
-rank-specific `WeightLatticeElem{DT,R}` type.
-
-The first-pass latency for workloads that iterate over many Grassmannian ranks
-is dominated by recompiling the cohomology loops for each new `{DT,R}` pair.
-Building the dictionary with the runtime key type `typeof(sentinel)` preserves
-fast concrete hashing while keeping the outer methods generic.
-"""
-function _weight_counts(comps::Vector{IrrepLevi}, sentinel::WeightLatticeElem)
-  Base.@nospecialize sentinel
-
-  weight_type = typeof(sentinel)
-  weight_counts = Dict{weight_type,Int}()
+function _weight_counts(comps::Vector{IrrepLevi})
+  weight_counts = Dict{WeightLatticeElem,Int}()
   for comp in comps
     λ = p_dominant_weight(comp)
     weight_counts[λ] = get(weight_counts, λ, 0) + 1
@@ -228,42 +210,23 @@ function _weight_counts(comps::Vector{IrrepLevi}, sentinel::WeightLatticeElem)
   weight_counts
 end
 
-"""
-    _cohomology_generic(comps, d, sentinel::WeightLatticeElem) -> Cohomology
-
-Latency-optimized inner loop for character-valued cohomology.
-
-The sentinel determines the runtime weight type for the per-call dictionary and
-the zero character used to initialise the cohomology groups, but the method
-itself is kept generic to avoid recompiling it once per ambient rank.
-"""
-function _cohomology_generic(
-  comps::Vector{IrrepLevi}, d::Int, sentinel::WeightLatticeElem
-)
-  Base.@nospecialize sentinel
-
-  DT = typeof(sentinel).parameters[1]
+function _cohomology_many(comps::Vector{IrrepLevi}, d::Int, DT::DynkinType)
   entries = [WeylCharacter(DT) for _ in 0:d]
-  weight_counts = _weight_counts(comps, sentinel)
+  weight_counts = _weight_counts(comps)
 
   for (λ, mult) in weight_counts
     result = borel_weil_bott(λ)
     result === nothing && continue
     (deg, μ) = result
     0 <= deg <= d || continue
-    χμ = WeylCharacter(μ)
-    for _ in 1:mult
-      add!(entries[deg + 1], χμ)
-    end
+    addmul!(entries[deg + 1], WeylCharacter(μ), mult)
   end
 
-  Cohomology{eltype(entries)}(entries, d)
+  Cohomology(entries, d)
 end
 
 function _cohomology_single(d::Int, λ::WeightLatticeElem)
-  Base.@nospecialize λ
-
-  DT = typeof(λ).parameters[1]
+  DT = λ.type
   entries = [WeylCharacter(DT) for _ in 0:d]
 
   result = borel_weil_bott(λ)
@@ -272,7 +235,7 @@ function _cohomology_single(d::Int, λ::WeightLatticeElem)
     0 <= deg <= d && add!(entries[deg + 1], WeylCharacter(μ))
   end
 
-  Cohomology{eltype(entries)}(entries, d)
+  Cohomology(entries, d)
 end
 
 """
@@ -299,7 +262,7 @@ For each irreducible Levi component ``V_\\lambda`` of ``\\mathcal{E}``:
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{4}, (1,));
+julia> X = partial_flag_variety(TypeA(4), (1,));
 
 julia> cohomology(line_bundle(X, 1))[0]
 5
@@ -313,16 +276,11 @@ function cohomology(E::CompletelyReducibleBundle; characters::Bool=false)
   comps = components(E)
   if characters
     length(comps) == 1 && return _cohomology_single(d, p_dominant_weight(only(comps)))
-    sentinel = if isempty(comps)
-      WeightLatticeElem(dynkin_type(marked_dynkin_type(variety(E))))
-    else
-      p_dominant_weight(first(comps))
-    end
-    return _cohomology_generic(comps, d, sentinel)
+    return _cohomology_many(comps, d, dynkin_type(variety(E)))
   end
   isempty(comps) && return Cohomology{BigInt}(zeros(BigInt, d + 1), d)
   length(comps) == 1 && return _dimensions_single(d, p_dominant_weight(only(comps)))
-  _dimensions_generic(comps, d, p_dominant_weight(first(comps)))
+  _dimensions_many(comps, d)
 end
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -330,7 +288,7 @@ end
 # ═══════════════════════════════════════════════════════════════════════════════
 
 """
-    dimensions(H::Cohomology{<:WeylCharacter}) -> Cohomology{BigInt}
+    dimensions(H::Cohomology{WeylCharacter}) -> Cohomology{BigInt}
 
 Convert character-valued cohomology to dimension-valued.
 
@@ -338,7 +296,7 @@ Convert character-valued cohomology to dimension-valued.
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{4}, (1,));
+julia> X = partial_flag_variety(TypeA(4), (1,));
 
 julia> H = cohomology(line_bundle(X, 1); characters=true);
 
@@ -348,29 +306,14 @@ julia> dims[0]
 5
 ```
 """
-function dimensions(H::Cohomology{<:WeylCharacter})
-  entries = BigInt[
-    sum((BigInt(mult) * degree(weight) for (weight, mult) in χ); init=BigInt(0)) for
-    χ in H.entries
-  ]
+function dimensions(H::Cohomology{WeylCharacter})
+  entries = degree.(H.entries)
   Cohomology{BigInt}(entries, H.max_degree)
 end
 
-"""
-    _dimensions_generic(comps, d, sentinel::WeightLatticeElem) -> Cohomology{BigInt}
-
-Latency-optimized inner loop for dimension-valued cohomology.
-
-This keeps the method generic across ambient ranks while still using a
-concrete dictionary key type determined at runtime from `sentinel`.
-"""
-function _dimensions_generic(
-  comps::Vector{IrrepLevi}, d::Int, sentinel::WeightLatticeElem
-)
-  Base.@nospecialize sentinel
-
+function _dimensions_many(comps::Vector{IrrepLevi}, d::Int)
   entries = zeros(BigInt, d + 1)
-  weight_counts = _weight_counts(comps, sentinel)
+  weight_counts = _weight_counts(comps)
   for (λ, mult) in weight_counts
     result = borel_weil_bott(λ)
     result === nothing && continue
@@ -383,8 +326,6 @@ function _dimensions_generic(
 end
 
 function _dimensions_single(d::Int, λ::WeightLatticeElem)
-  Base.@nospecialize λ
-
   entries = zeros(BigInt, d + 1)
   result = borel_weil_bott(λ)
   if result !== nothing
@@ -412,7 +353,7 @@ For symbolic dimensions, every entry must be identically zero.
 """
 Base.iszero(H::Cohomology{BigInt}) = all(iszero, H.entries)
 
-Base.iszero(H::Cohomology{<:WeylCharacter}) = all(χ -> isempty(χ.terms), H.entries)
+Base.iszero(H::Cohomology{WeylCharacter}) = all(iszero, H.entries)
 
 """
     is_acyclic(E::Bundle; kwargs...) -> Union{Bool,Missing}
@@ -462,7 +403,7 @@ Compute the Euler characteristic ``\\chi(\\mathcal{E}) = \\sum_i (-1)^i \\dim \\
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{4}, (1,));
+julia> X = partial_flag_variety(TypeA(4), (1,));
 
 julia> H = cohomology(line_bundle(X, 1));
 
@@ -480,7 +421,7 @@ function _alternating_euler_characteristic(cohos::AbstractVector{<:Cohomology{Bi
   )
 end
 
-function euler_characteristic(H::Cohomology{<:WeylCharacter})
+function euler_characteristic(H::Cohomology{WeylCharacter})
   return euler_characteristic(dimensions(H))
 end
 
@@ -490,7 +431,7 @@ end
 Synonym for [`euler_characteristic(H)`](@ref).
 
 !!! warning "Two different invariants"
-    For `Cohomology{BigInt}` and `Cohomology{<:WeylCharacter}` this is the
+    For `Cohomology{BigInt}` and `Cohomology{WeylCharacter}` this is the
     alternating sum of the dimensions of the cohomology groups. For
     `Cohomology{CompletelyReducibleBundle}` the entries are bundles, not
     cohomology, so it is the alternating sum of their *ranks*: the rank of the
@@ -500,18 +441,8 @@ Synonym for [`euler_characteristic(H)`](@ref).
 """
 chi(H::Cohomology) = euler_characteristic(H)
 
-"""
-    _euler_characteristic_generic(comps, sentinel::WeightLatticeElem) -> BigInt
-
-Latency-optimized Euler-characteristic loop that avoids recompiling once per
-ambient rank while still deduplicating equal weights before the BWB calls.
-"""
-function _euler_characteristic_generic(
-  comps::Vector{IrrepLevi}, sentinel::WeightLatticeElem
-)::BigInt
-  Base.@nospecialize sentinel
-
-  weight_counts = _weight_counts(comps, sentinel)
+function _euler_characteristic_many(comps::Vector{IrrepLevi})::BigInt
+  weight_counts = _weight_counts(comps)
   result = BigInt(0)
   for (λ, mult) in weight_counts
     bwb = borel_weil_bott(λ)
@@ -523,8 +454,6 @@ function _euler_characteristic_generic(
 end
 
 function _euler_characteristic_single(λ::WeightLatticeElem)::BigInt
-  Base.@nospecialize λ
-
   bwb = borel_weil_bott(λ)
   bwb === nothing && return BigInt(0)
   deg, μ = bwb
@@ -545,7 +474,7 @@ applies the Borel–Weil–Bott theorem, and accumulates
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{4}, (1,));
+julia> X = partial_flag_variety(TypeA(4), (1,));
 
 julia> euler_characteristic(structure_sheaf(X))
 1
@@ -555,7 +484,7 @@ function euler_characteristic(E::CompletelyReducibleBundle)
   comps = components(E)
   isempty(comps) && return BigInt(0)
   length(comps) == 1 && return _euler_characteristic_single(p_dominant_weight(only(comps)))
-  _euler_characteristic_generic(comps, p_dominant_weight(first(comps)))
+  _euler_characteristic_many(comps)
 end
 
 """
@@ -731,7 +660,7 @@ function Base.show(io::IO, H::Cohomology{BigInt})
   end
 end
 
-function Base.show(io::IO, H::Cohomology{<:WeylCharacter})
+function Base.show(io::IO, H::Cohomology{WeylCharacter})
   parts = String[]
   for i in 0:(H.max_degree)
     v = H[i]

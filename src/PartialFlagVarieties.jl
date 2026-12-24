@@ -20,7 +20,6 @@ using LRUCache
 using OffsetArrays: OffsetMatrix, OffsetVector
 using Preferences
 using PrettyTables
-using StaticArrays
 using LinearAlgebra
 using Combinatorics
 using PrecompileTools
@@ -31,6 +30,7 @@ using Distributed: myid
 import Semisimple: dimension, dual, tensor_product, exterior_power, symmetric_power
 import Semisimple: n_components
 import Semisimple: rank, degree
+using Semisimple: isfam, is_simple, simple_factors
 
 # ─── Cache budget (computed before any cache is created) ─────────────────────
 
@@ -69,12 +69,12 @@ include("SpectralSequence.jl")
 # ─── Reexport commonly used Semisimple.jl types ──────────────────────────────
 
 using Semisimple: TypeA, TypeB, TypeC, TypeD, TypeE, TypeF4, TypeG2
-using Semisimple: DynkinType, SimpleDynkinType, ProductDynkinType
+using Semisimple: DynkinType, ProductDynkinType
 using Semisimple: WeightLatticeElem, WeylCharacter, fundamental_weight, weyl_vector
 using Semisimple: coefficients
 
 export TypeA, TypeB, TypeC, TypeD, TypeE, TypeF4, TypeG2
-export DynkinType, SimpleDynkinType, ProductDynkinType
+export DynkinType, ProductDynkinType
 export WeightLatticeElem, WeylCharacter, fundamental_weight, weyl_vector
 export rank
 export coefficients

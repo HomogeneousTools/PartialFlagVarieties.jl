@@ -74,7 +74,7 @@ LGr(3, 6)                    # Lagrangian Grassmannian
 flag_variety(5, [1, 3])      # Fl(1,3; 5)
 cayley_plane()               # E₆/P₁
 freudenthal_variety()        # E₇/P₇
-adjoint_variety(TypeE{6})    # E₆/P₂
+adjoint_variety(TypeE(6))    # E₆/P₂
 ```
 
 ## Zero loci

@@ -28,7 +28,7 @@ of `D`, so that ``\\mathrm{P}_J \\subseteq \\mathrm{P}_I`` and the identity of
 ``\\mathrm{G}`` induces a projection ``q \\colon D \\to X``.
 """
 function _check_projection(X::PartialFlagVariety, D::PartialFlagVariety)
-  dynkin_type(X) === dynkin_type(D) ||
+  dynkin_type(X) == dynkin_type(D) ||
     throw(ArgumentError("$D and $X have different ambient Dynkin types."))
   I, J = marked_nodes(X), marked_nodes(D)
   issubset(I, J) || throw(
@@ -54,10 +54,7 @@ Bucket the weights of the fibre, then peel each bucket into irreducibles: see
 [`_fibre_buckets`](@ref) for why bucketing first is what makes the peeling work.
 """
 function _graded_branching(mdt_D::MarkedDynkinType, rep::IrrepLevi)
-  mdt_X = marked_dynkin_type(rep)
-  buckets = _fibre_buckets(
-    dynkin_type(mdt_X), levi_type(mdt_X), rep, unmarked_nodes(mdt_D)
-  )
+  buckets = _fibre_buckets(rep, unmarked_nodes(mdt_D))
 
   pieces = Dict{Int,Vector{IrrepLevi}}()
   for (key, entries) in buckets
@@ -68,7 +65,7 @@ function _graded_branching(mdt_D::MarkedDynkinType, rep::IrrepLevi)
 end
 
 """
-    _fibre_buckets(::Type{DT}, ::Type{LT_I}, rep::IrrepLevi, kept) -> Dict
+    _fibre_buckets(rep::IrrepLevi, kept) -> Dict
 
 Group the weights of the fibre of `rep` into buckets, each holding the ambient
 weights it contains with their multiplicities. `kept` is the set of ambient
@@ -86,23 +83,18 @@ buckets separate the irreducibles enough for `Semisimple.character_from_weights`
 to peel each on its own, and within a bucket the ``\\mathrm{L}_J``-weight
 determines the ambient weight, so the ambient lift survives the peeling.
 
-The Dynkin types are taken as type parameters rather than read off the marked
-Dynkin type, where they are runtime values: otherwise the Cartan matrices infer
-as `Any` and this loop runs through dynamic dispatch.
-
 The whole weight system is materialised, one vector per weight, so the cost
 scales with the number of weights of ``\\mathrm{V}_{\\mathrm{L}_I}(\\lambda)``
 and the bookkeeping dominates. A branching rule producing highest weights
 directly would remove the ``|\\mathrm{W}_{\\mathrm{L}_J}|`` factor altogether.
 """
-function _fibre_buckets(
-  ::Type{DT}, ::Type{LT_I}, rep::IrrepLevi, kept
-) where {DT<:DynkinType,LT_I<:DynkinType}
-  C = cartan_matrix(DT)
-  Cinv = cartan_matrix_inverse(LT_I)
+function _fibre_buckets(rep::IrrepLevi, kept)
+  mdt = marked_dynkin_type(rep)
+  C = cartan_matrix(dynkin_type(mdt))
+  Cinv = cartan_matrix_inverse(levi_type(mdt))
   λ = coefficients(p_dominant_weight(rep))
   ss = semisimple_part(rep)
-  ord = levi_permutation(marked_dynkin_type(rep))
+  ord = levi_permutation(mdt)
   contracted = Tuple(k for k in eachindex(ord) if !(ord[k] in kept))
 
   buckets = Dict{Vector{Int},Vector{Pair{Vector{Int},BigInt}}}()
@@ -123,14 +115,14 @@ end
 # Otherwise peel the bucket into L_J-irreducibles, looking each ambient lift
 # back up by the L_J-weight that identifies it.
 function _peel!(
-  reps, ::Type{LT_J}, mdt_D::MarkedDynkinType, entries
-) where {LT_J<:DynkinType}
+  reps, LT_J::DynkinType, mdt_D::MarkedDynkinType, entries
+)
   ord_D = levi_permutation(mdt_D)
   r = rank(LT_J)
-  mults = Dict{SVector{r,Int},BigInt}()
-  lift = Dict{SVector{r,Int},Vector{Int}}()
+  mults = Dict{Vector{Int},BigInt}()
+  lift = Dict{Vector{Int},Vector{Int}}()
   for (w, m) in entries
-    c = SVector{r,Int}(ntuple(j -> w[ord_D[j]], r))
+    c = Int[w[ord_D[j]] for j in 1:r]
     mults[c] = get(mults, c, zero(BigInt)) + m   # injective here; accumulate anyway
     lift[c] = w
   end
@@ -259,7 +251,7 @@ julia> using PartialFlagVarieties
 
 julia> Q = universal_quotient_bundle(OGr(2, 7));   # already filtered
 
-julia> F = pullback(partial_flag_variety(TypeB{3}, (1, 2)), Q);
+julia> F = pullback(partial_flag_variety(TypeB(3), (1, 2)), Q);
 
 julia> rank(F) == rank(Q)
 true
@@ -272,7 +264,7 @@ julia> using PartialFlagVarieties
 
 julia> U = universal_subbundle(Gr(2, 4));
 
-julia> F = pullback(full_flag_variety(TypeA{3}), pullback(flag_variety(4, [1, 2]), U));
+julia> F = pullback(full_flag_variety(TypeA(3)), pullback(flag_variety(4, [1, 2]), U));
 
 julia> rank.(graded_pieces(F))
 2-element Vector{Int64}:
@@ -350,7 +342,7 @@ julia> using PartialFlagVarieties
 
 julia> E = dual(universal_subbundle(Gr(2, 4)));
 
-julia> Rq = pushforward(partial_flag_variety(TypeA{3}, ()), E);
+julia> Rq = pushforward(partial_flag_variety(TypeA(3), ()), E);
 
 julia> [rank(Rq[i]) for i in 0:4] == [Int(cohomology(E)[i]) for i in 0:4]
 true

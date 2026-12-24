@@ -43,7 +43,7 @@ function build_ambient(factors::Vector)
     fv = Int.(f)
     n = fv[end]
     ks = fv[1:(end - 1)]
-    push!(factor_types, TypeA{n - 1})
+    push!(factor_types, TypeA(n - 1))
     push!(factor_marks, ks)
   end
 
@@ -56,7 +56,7 @@ function build_ambient(factors::Vector)
   offset = rank(DT)
   all_marks = Int[factor_marks[1]...]
   for i in 2:length(factor_types)
-    DT = ProductDynkinType{Tuple{DT,factor_types[i]}}
+    DT = ProductDynkinType(DT, factor_types[i])
     append!(all_marks, [m + offset for m in factor_marks[i]])
     offset += rank(factor_types[i])
   end
@@ -160,15 +160,15 @@ const GP_FANO3 = [
     () -> quadric(3),
     "B₂/P₁, index 3"),
   ("Fl(1,2;3)",
-    () -> partial_flag_variety(TypeA{2}, (1, 2)),
+    () -> partial_flag_variety(TypeA(2), (1, 2)),
     "A₂/P_{1,2}"),
   ("ℙ¹×ℙ²",
     () -> partial_flag_variety(
-      ProductDynkinType{Tuple{TypeA{1},TypeA{2}}}, (1, 2)),
+      ProductDynkinType(TypeA(1), TypeA(2)), (1, 2)),
     "A₁×A₂/P_{1,2}"),
   ("ℙ¹×ℙ¹×ℙ¹",
     () -> partial_flag_variety(
-      ProductDynkinType{Tuple{TypeA{1},TypeA{1},TypeA{1}}}, (1, 2, 3)),
+      ProductDynkinType(TypeA(1), TypeA(1), TypeA(1)), (1, 2, 3)),
     "A₁³/P_{1,2,3}"),
 ]
 
