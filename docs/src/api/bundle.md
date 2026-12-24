@@ -93,7 +93,8 @@ ampleness_index
 ```
 
 For a completely reducible bundle, `is_ample` checks that every irreducible
-summand has positive highest-weight coordinates at all marked Dynkin nodes.
+summand has strictly positive highest-weight coordinates at all marked Dynkin
+nodes.
 For example, the dual universal subbundle on a Grassmannian need not be ample,
 while its twist by `line_bundle(X, 1)` is ample.
 Filtered bundles with multiple nonzero graded layers raise `ArgumentError`,
