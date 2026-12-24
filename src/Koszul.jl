@@ -63,7 +63,7 @@ symbolic_variable(var_id::Int) = AffineExpr(
 """
 Create a fresh symbolic variable and advance the counter.  Ids only need to
 be distinct within one computation; the user-facing output is compacted by
-`_renumber_variables!` at the end.
+`_normalize_parameters!` at the end.
 """
 function _fresh_variable(var_counter::Ref{Int})
   x = symbolic_variable(var_counter[])
@@ -316,24 +316,102 @@ function _apply_equation_in_vars!(M::AbstractArray{AffineExpr}, expr::AffineExpr
 end
 
 """
-Renumber the symbolic variables of an `AffineExpr` array to contiguous ids
-``x_0, x_1, \\ldots`` so the output does not reflect the internal counter.
+Rewrite the symbolic entries of an `AffineExpr` array of dimensions so that
+they do not show the order in which the equations were solved, without
+changing what they say: the set of values that the entries can take, for
+nonnegative integer values of the variables and nonnegative entries, stays the
+same.
+
+1. Variables whose coefficients are proportional in all entries only occur
+   together, and become one parameter: `x_0 - x_1` is any integer.
+2. Every parameter is shifted to the lower bound that the entries give it, so
+   that `x_0, -5 + x_0` reads `5 + x_0, x_0`.  A parameter that is only
+   bounded above is reversed.
+3. The parameters are numbered ``x_0, x_1, \\ldots`` by the first entry (row
+   by row for a matrix) in which they occur.
+
+A bound that a parameter carries is kept: `2 - x_0, 1 - x_0` says that the
+second entry is at most 1, and is left alone.
 """
-function _renumber_variables!(M::AbstractArray{AffineExpr})
+function _normalize_parameters!(M::AbstractArray{AffineExpr})
   old_ids = Set{Int}()
   for entry in M, var in keys(entry.coeffs)
     push!(old_ids, var)
   end
   isempty(old_ids) && return M
 
-  mapping = Dict{Int,Int}(
-    old_id => new_id - 1 for (new_id, old_id) in enumerate(sort!(collect(old_ids)))
-  )
-  for i in eachindex(M)
-    entry = M[i]
-    isempty(entry.coeffs) && continue
+  order = M isa AbstractMatrix ? vec(permutedims(LinearIndices(M))) : collect(eachindex(M))
+  n = length(order)
+
+  # The classes of proportional columns: a primitive direction whose first
+  # entry is positive, and the multiple of it that each variable has.
+  classes = Tuple{Vector{BigInt},Vector{BigInt}}[]
+  for var in sort!(collect(old_ids))
+    column = BigInt[get(M[i].coeffs, var, BigInt(0)) for i in order]
+    content = reduce(gcd, column)
+    multiple = column[findfirst(!iszero, column)] > 0 ? content : -content
+    direction = div.(column, multiple)
+    index = findfirst(class -> class[1] == direction, classes)
+    if index === nothing
+      push!(classes, (direction, BigInt[multiple]))
+    else
+      push!(classes[index][2], multiple)
+    end
+  end
+
+  # The parameters: their coefficients in all entries, and whether they are
+  # known to be nonnegative.
+  columns = Vector{BigInt}[]
+  restricted = Bool[]
+  for (direction, multiples) in classes
+    common = reduce(gcd, multiples)
+    positive = count(>(0), multiples)
+    if length(multiples) == 1
+      push!(columns, multiples[1] .* direction)
+      push!(restricted, true)
+    elseif 0 < positive < length(multiples)
+      # Both signs occur: every multiple of the common divisor.
+      push!(columns, common .* direction)
+      push!(restricted, false)
+    elseif any(m -> abs(m) == common, multiples)
+      push!(columns, (positive > 0 ? common : -common) .* direction)
+      push!(restricted, true)
+    else
+      for m in multiples
+        push!(columns, m .* direction)
+        push!(restricted, true)
+      end
+    end
+  end
+
+  constants = BigInt[M[i].constant for i in order]
+  for k in eachindex(columns)
+    column = columns[k]
+    # The entries in which this parameter is the only one bound it.
+    bounding = [
+      i for i in 1:n if !iszero(column[i]) &&
+        all(j == k || iszero(columns[j][i]) for j in eachindex(columns))
+    ]
+    lower = BigInt[cld(-constants[i], column[i]) for i in bounding if column[i] > 0]
+    restricted[k] && push!(lower, BigInt(0))
+    upper = BigInt[fld(constants[i], -column[i]) for i in bounding if column[i] < 0]
+    if !isempty(lower)
+      constants .+= maximum(lower) .* column
+    elseif !isempty(upper)
+      constants .+= minimum(upper) .* column
+      columns[k] = -column
+    end
+  end
+
+  sort!(columns; by=column -> (findfirst(!iszero, column), -column))
+  for (position, i) in enumerate(order)
+    isempty(M[i].coeffs) && continue
     M[i] = AffineExpr(
-      entry.constant, Dict{Int,BigInt}(mapping[k] => v for (k, v) in entry.coeffs)
+      constants[position],
+      Dict{Int,BigInt}(
+        j - 1 => column[position] for
+        (j, column) in enumerate(columns) if !iszero(column[position])
+      ),
     )
   end
   M

@@ -3505,6 +3505,52 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test_throws ErrorException PartialFlagVarieties._propagate_intervals!([x - 5, 3 - x])
   end
 
+  @testset "_normalize_parameters!" begin
+    x = PartialFlagVarieties.symbolic_variable
+    normal(entries...) = PartialFlagVarieties._normalize_parameters!(AffineExpr[entries...])
+
+    # Numbering by first occurrence, positive coefficients first.
+    @test normal(x(5) + x(9), x(9)) == [x(0) + x(1), x(0)]
+    @test normal(AffineExpr(7), x(4) - x(2), x(4), x(2)) ==
+      [AffineExpr(7), x(0) - x(1), x(0), x(1)]
+    # Variables that only occur together are one parameter.
+    @test normal(x(0) - x(1) - 121, x(0) - x(1) - 94) == [x(0), x(0) + 27]
+    @test normal(x(1) - x(0) + 5, x(1) - x(0) + 7) == [x(0), x(0) + 2]
+    # A parameter is shifted to its lower bound, whichever entry comes first.
+    @test normal(x(3) - 12, x(3)) == [x(0), x(0) + 12]
+    @test normal(x(3), x(3) - 12) == [x(0) + 12, x(0)]
+    @test normal(x(0), x(0) - 5, 2 * x(0) - 8) == [x(0) + 5, x(0), 2 * x(0) + 2]
+    # The bounds that a parameter carries stay: here the second entry is at most 1.
+    @test normal(AffineExpr(2) - x(0), AffineExpr(1) - x(0)) ==
+      [AffineExpr(2) - x(0), AffineExpr(1) - x(0)]
+    # Proportional coefficients of the same sign are one parameter too.
+    @test normal(x(0) + x(1), 2 * x(0) + 2 * x(1)) == [x(0), 2 * x(0)]
+    # The combinations 2a + 3b do not fill the nonnegative integers, and stay apart.
+    @test normal(2 * x(0) + 3 * x(1)) == [3 * x(0) + 2 * x(1)]
+    # A parameter that is only bounded above is reversed.
+    @test normal(x(0) - x(1) + x(2), x(1) - x(0) + 3) == [x(0) - x(1) + 3, x(1)]
+    # A matrix is read row by row.
+    @test PartialFlagVarieties._normalize_parameters!(AffineExpr[x(1) x(2); x(2) x(1)]) ==
+      AffineExpr[x(0) x(1); x(1) x(0)]
+  end
+
+  @testset "hochschild_cohomology: longer presentations only when needed" begin
+    # The longer presentation of a row is computed only if the shorter one
+    # leaves the row open; the table is the one from both presentations.
+    exhaustive(Z) = PartialFlagVarieties._polyvector_parallelogram(Z; exhaustive=true)
+    # In the last of these fourfolds a row beyond the middle stays open.
+    loci = ZeroLocus[zero_locus(label) for label in ("52.4Z", "I3.3333", "41.19", "150.Jg")]
+    X = Gr(3, 8)
+    U_dual, H = dual(universal_subbundle(X)), line_bundle(X, 1)
+    for (a, b) in ((3, 4), (3, 3), (3, 1), (3, 0), (2, 2))
+      summands = vcat(fill(U_dual, a), fill(H, b))
+      push!(loci, zero_locus(reduce(direct_sum, summands)))
+    end
+    for Z in loci
+      @test hochschild_cohomology(Z).data == exhaustive(Z).data
+    end
+  end
+
   @testset "les_kernel" begin
     var_counter = Ref(0)
     # H*(C) = 0 forces H*(A) = H*(B)

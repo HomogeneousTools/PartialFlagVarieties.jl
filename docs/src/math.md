@@ -324,6 +324,16 @@ cross-identification
 at ``(p,q) = (2, 1)`` with ``d = 3`` reads ``M_1[2,1] = M_2[1,2]``.
 If ``M_2[1,2]`` is determined, the variable ``x_0`` is resolved.
 
+**Which rows are computed.** The row of ``\bigwedge\nolimits^p \mathrm{T}_Z``
+is row ``d - p`` of ``M_1`` and row ``p`` of ``M_2``, whose conormal
+resolutions have lengths ``d - p`` and ``p``.  At first only the rows of length
+at most ``\lfloor d/2 \rfloor`` are computed, together with the rows
+``p = 0`` and ``p = d``, which are line bundles.  The longer presentation of a
+row is computed only if the shorter one leaves entries of that row
+undetermined.  This loses nothing: every constraint used here relates entries
+of a single row of the parallelogram, so the longer presentation of a row
+cannot help any other row.
+
 **Euler characteristic constraints** provide additional equations.  For each
 ``p``:
 

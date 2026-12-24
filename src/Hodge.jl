@@ -110,7 +110,7 @@ function _filtered_hodge_matrix(d::Int, wedge)
       H[p + 1, q + 1] = Hp[q + 1]
     end
   end
-  _renumber_variables!(H)
+  _normalize_parameters!(H)
   H
 end
 
@@ -444,7 +444,7 @@ function hodge_numbers(Z::ZeroLocus)
     M[p + 1, q + 1] = M[d - p + 1, d - q + 1]
   end
 
-  OffsetMatrix(_renumber_variables!(M), -1, -1)
+  OffsetMatrix(_normalize_parameters!(M), -1, -1)
 end
 
 """
@@ -902,17 +902,24 @@ end
 #  Twisted Hodge engine
 # ═══════════════════════════════════════════════════════════════════════════════
 
+# Only the rows up to `deepest` and the last one, which is a line bundle, are
+# computed; the others are left as fresh variables.
 function _twisted_hodge_symbolic(
-  Z::ZeroLocus, L::CompletelyReducibleBundle, var_counter::Ref{Int}
+  Z::ZeroLocus, L::CompletelyReducibleBundle, var_counter::Ref{Int};
+  deepest::Int=dimension(Z),
 )
   X = Z.ambient
   E = Z.defining_bundle
   d = dimension(Z)
-  C = _conormal_data(Z, L, d)
+  C = _conormal_data(Z, L, deepest)
 
   M = fill(AffineExpr(0), d + 1, d + 1)
   for p in 0:d
-    row = _conormal_row(C, p, var_counter)
+    row = if p <= deepest || p == d
+      _conormal_row(C, p, var_counter)
+    else
+      AffineExpr[_fresh_variable(var_counter) for _ in 0:d]
+    end
     for q in 0:d
       M[p + 1, q + 1] = row[q + 1]
     end
@@ -949,7 +956,7 @@ function _twisted_hodge_symbolic(
   end
 
   # χ constraint per row: Σ_q (-1)^q h^q(Ω^p_Z ⊗ L) is exact from K-theory.
-  for p in 0:d
+  for p in 0:deepest
     eq = _alternating_sum(M, p + 1, d) - AffineExpr(_chi_row(C, p))
     is_determined(eq) && eq.constant != 0 && _hodge_inconsistency()
     _apply_equation!(M, eq)
@@ -1006,7 +1013,7 @@ function twisted_hodge_numbers(
     return _complete_intersection_hodge(Z, only(picard_degrees(L)))
   end
   M = _twisted_hodge_symbolic(Z, L, Ref(0))
-  OffsetMatrix(_renumber_variables!(M), -1, -1)
+  OffsetMatrix(_normalize_parameters!(M), -1, -1)
 end
 
 """
@@ -1089,6 +1096,13 @@ contain symbolic variables.
 As for the homogeneous case, use `P[p, q]` for the entry
 ``\\mathrm{h}^q(Z, \\bigwedge\\nolimits^p \\mathrm{T}_Z)``.
 
+The bundle ``\\bigwedge\\nolimits^p \\mathrm{T}_Z`` is
+``\\Omega^{d-p}_Z \\otimes \\omega_Z^\\vee``, and by Serre duality its cohomology
+is that of ``\\Omega^p_Z \\otimes \\omega_Z``.  These have conormal resolutions
+of lengths ``d - p`` and ``p``.  The shorter one is always used, and the longer
+one only if the shorter leaves entries of the row open: the rows do not
+constrain each other, so this loses nothing.
+
 # Examples
 ```jldoctest
 julia> using PartialFlagVarieties
@@ -1106,7 +1120,11 @@ julia> P[3, 0]
 1
 ```
 """
-function hochschild_cohomology(Z::ZeroLocus)
+hochschild_cohomology(Z::ZeroLocus) = _polyvector_parallelogram(Z)
+
+# `exhaustive` uses both presentations of every row, whether or not the second
+# is needed.
+function _polyvector_parallelogram(Z::ZeroLocus; exhaustive::Bool=false)
   if _is_projective_complete_intersection(Z)
     # ∧ᵖT_Z = Ω^{d-p}_Z ⊗ ω_Z^∨, so reverse the rows of the exact table.
     M = _complete_intersection_hodge(Z, fano_index(Z))
@@ -1116,7 +1134,7 @@ function hochschild_cohomology(Z::ZeroLocus)
   # T_{A×B} = T_A ⊞ T_B, so the polyvector parallelogram of a product is the
   # Künneth convolution of the factors' — pinning otherwise-symbolic entries.
   if n_factors(Z) >= 2
-    boxes = map(hochschild_cohomology, factors(Z))
+    boxes = [_polyvector_parallelogram(factor; exhaustive) for factor in factors(Z)]
     if all(box -> all(is_determined, box.data), boxes)
       data = _kunneth_bigraded([box.data for box in boxes])
       return PolyvectorParallelogram(data, sum(box -> box.dim, boxes))
@@ -1156,8 +1174,13 @@ function hochschild_cohomology(Z::ZeroLocus)
   # M1 and M2 have different symbolic variables (from the shared counter).
   # Cross-constraining these two representations resolves entries that
   # neither matrix alone can determine.
-  M1 = _twisted_hodge_symbolic(Z, L_anti, var_counter)
-  M2 = _twisted_hodge_symbolic(Z, L_can, var_counter)
+  #
+  # The row of ∧^p T_Z is row d-p of M1 and row p of M2, with conormal
+  # resolutions of lengths d-p and p.  Only the rows up to d÷2 are computed
+  # at first; the longer presentation of a row follows below, if needed.
+  deepest = exhaustive ? d : d ÷ 2
+  M1 = _twisted_hodge_symbolic(Z, L_anti, var_counter; deepest)
+  M2 = _twisted_hodge_symbolic(Z, L_can, var_counter; deepest)
 
   # ── Additional boundary injection for M2 via Serre duality ─────────────
   # M2[1, q+1] = h^q(Ω⁰_Z ⊗ ω_Z) = h^q(ω_Z) = h^{d-q}(𝒪_Z), and the
@@ -1183,48 +1206,87 @@ function hochschild_cohomology(Z::ZeroLocus)
   # engine, since L_anti is then an ample line bundle):
   #   1. Serre duality:  data[p+1, q+1] = M2[p+1, d-q+1]
   #   2. Euler char:     Σ_q (-1)^q h^q(∧^p T) = χ(Ω^{d-p} ⊗ ω⁻¹)
-  # χ(∧^p T_Z) = χ(Ω^{d-p}_Z ⊗ ω_Z^{-1}), exact from the conormal recursion.
-  l_anti_counts = _to_counts(L_anti)
-  chi_memo = Dict{Tuple{Int,UInt},BigInt}()
-  chi_tp_memo = Dict{Tuple{UInt,Int,Bool},Dict{IrrepLevi,Int}}()
-  chi_omegas = Dict{IrrepLevi,Int}[_to_counts(_cotangent_power(X, j)) for j in 0:d]
+  # χ(∧^p T_Z) = χ(Ω^{d-p}_Z ⊗ ω_Z^{-1}) = (-1)^d χ(Ω^p_Z ⊗ ω_Z), exact from
+  # whichever conormal recursion is shorter.
+  chi_omegas = Dict{IrrepLevi,Int}[
+    _to_counts(_cotangent_power(X, j)) for j in 0:deepest
+  ]
   wedge_counts = Dict{IrrepLevi,Int}[_to_counts(w) for w in _koszul_wedges!(Z)]
+  chi_twisted = map((L_anti, L_can)) do L
+    counts = _to_counts(L)
+    memo = Dict{Tuple{Int,UInt},BigInt}()
+    tp_memo = Dict{Tuple{UInt,Int,Bool},Dict{IrrepLevi,Int}}()
+    j -> _chi_omega_tensor_counts_cached(
+      Z, j, counts, memo, chi_omegas, wedge_counts, tp_memo
+    )
+  end
   chi_polyvector = BigInt[
-    _chi_omega_tensor_counts_cached(
-      Z, d - p, l_anti_counts, chi_memo, chi_omegas, wedge_counts, chi_tp_memo
-    ) for p in 0:d
+    if d - p <= deepest
+      chi_twisted[1](d - p)
+    else
+      (iseven(d) ? 1 : -1) * chi_twisted[2](p)
+    end for p in 0:d
   ]
 
-  constraint_changed = true
-  while constraint_changed
-    constraint_changed = false
+  # The longer presentations that turned out to be needed: the row of the
+  # parallelogram, whether the degrees are reversed, and the entries.
+  longer = Tuple{Int,Bool,Vector{AffineExpr}}[]
+  while true
+    constraint_changed = true
+    while constraint_changed
+      constraint_changed = false
 
-    # 1. Serre duality: h^q(∧^p T) = h^{d-q}(Ω^p ⊗ ω)
-    for p in 0:d, q in 0:d
-      expr_hkr = data[p + 1, q + 1]
-      expr_serre = M2[p + 1, d - q + 1]
-      eq = expr_hkr - expr_serre
-      if !isempty(eq.coeffs)
-        changed_data = _apply_equation!(data, eq)
-        changed_M2 = _apply_equation!(M2, eq)
-        constraint_changed |= changed_data | changed_M2
+      # 1. Serre duality: h^q(∧^p T) = h^{d-q}(Ω^p ⊗ ω)
+      for p in 0:d, q in 0:d
+        eq = data[p + 1, q + 1] - M2[p + 1, d - q + 1]
+        if !isempty(eq.coeffs)
+          changed_data = _apply_equation!(data, eq)
+          changed_M2 = _apply_equation!(M2, eq)
+          constraint_changed |= changed_data | changed_M2
+        end
+      end
+
+      # 2. The longer presentations of the rows that needed them.
+      for index in eachindex(longer), q in 0:d
+        p, reversed, row = longer[index]
+        eq = data[p + 1, q + 1] - row[(reversed ? d - q : q) + 1]
+        if !isempty(eq.coeffs)
+          constraint_changed |= _apply_equation!(data, eq)
+          constraint_changed |= _apply_equation!(M2, eq)
+          for (_, _, other) in longer
+            _apply_equation!(other, eq)
+          end
+        end
+      end
+
+      # 3. Euler characteristic: Σ_q (-1)^q h^q(∧^p T) = χ(∧^p T)
+      for p in 0:d
+        eq = _alternating_sum(data, p + 1, d) - AffineExpr(chi_polyvector[p + 1])
+        isempty(eq.coeffs) || (constraint_changed |= _apply_equation!(data, eq))
       end
     end
 
-    # 2. χ(∧^p T_Z) = exact value from conormal recursion
-    for p in 0:d
-      eq = _alternating_sum(data, p + 1, d) - AffineExpr(chi_polyvector[p + 1])
-      isempty(eq.coeffs) || (constraint_changed |= _apply_equation!(data, eq))
+    # The rows do not constrain each other, so the other presentation of a
+    # row can only help that row, and only while it is open.
+    added = false
+    for p in 1:(d - 1)
+      all(is_determined, view(data, p + 1, :)) && continue
+      any(p_row == p for (p_row, _, _) in longer) && continue
+      L, index, reversed = if d - p > deepest
+        L_anti, d - p, false
+      elseif p > deepest
+        L_can, p, true
+      else
+        continue
+      end
+      row = _conormal_row(_conormal_data(Z, L, index), index, var_counter)
+      push!(longer, (p, reversed, row))
+      added = true
     end
-
-    # Akizuki–Nakano vanishing (for confirmed Fano) is already applied
-    # inside _twisted_hodge_symbolic: L_anti is then an ample line bundle, so
-    # M1 vanishes for p + q > d (equivalently h^q(∧^p T_Z) = 0 for q > p)
-    # and M2, twisted by the antiample ω_Z, vanishes for p + q < d.
+    added || break
   end
 
-  # ── Renumber remaining symbolic variables ──────────────────────────────
-  _renumber_variables!(data)
+  _normalize_parameters!(data)
 
   PolyvectorParallelogram(data, d)
 end
