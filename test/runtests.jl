@@ -4291,20 +4291,20 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test !is_ample(filtered_tangent_bundle(X))
     @test is_ample(filtered_tangent_bundle(projective_space(3)))
 
-    # Reject multiple layers even when all graded pieces happen to be ample.
-    @test_throws ArgumentError is_ample(FilteredBundle(X, [E, E]))
-    @test_throws ArgumentError is_ample(FilteredBundle(X, [Z, E, Z, E]))
-    @test_throws ArgumentError is_ample(
-      filtered_tangent_bundle(full_flag_variety(TypeA{2}))
-    )
+    # An extension of ample bundles is ample.
+    @test is_ample(FilteredBundle(X, [E, E])) === true
+    @test is_ample(FilteredBundle(X, [Z, E, Z, E])) === true
+    # The top piece is a quotient, so it must be ample.
+    @test is_ample(FilteredBundle(X, [E, structure_sheaf(X)])) === false
+    # The top piece O(1, 1) of the tangent bundle of Fl(1, 2; 3) is ample, the
+    # relative tangent bundles below it are not.
+    @test is_ample(filtered_tangent_bundle(full_flag_variety(TypeA{2}))) === missing
 
     # The Euler sequence on P¹ has ample middle bundle O(1)², but graded O ⊕ O(2).
     P = projective_space(1)
     @test is_ample(2 * line_bundle(P, 1))
     @test !is_ample(direct_sum(structure_sheaf(P), line_bundle(P, 2)))
-    @test_throws ArgumentError is_ample(
-      FilteredBundle(P, [structure_sheaf(P), line_bundle(P, 2)])
-    )
+    @test is_ample(FilteredBundle(P, [structure_sheaf(P), line_bundle(P, 2)])) === missing
   end
 
   @testset "ampleness_index: filtered bundles" begin
@@ -4316,11 +4316,12 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test ampleness_index(FilteredBundle(X, CompletelyReducibleBundle[])) == 0
     @test ampleness_index(FilteredBundle(X, [Z, Z])) == 0
     @test ampleness_index(filtered_tangent_bundle(X)) == 2
-    @test_throws ArgumentError ampleness_index(FilteredBundle(X, [E, E]))
     @test_throws ArgumentError ampleness_index(FilteredBundle(X, [universal_subbundle(X)]))
-    @test_throws ArgumentError ampleness_index(
-      filtered_tangent_bundle(full_flag_variety(TypeA{2}))
-    )
+    # Several pieces: zero if all are ample, otherwise undecided.
+    A = twist(E, 1)
+    @test ampleness_index(FilteredBundle(X, [A, A])) == 0
+    @test ampleness_index(FilteredBundle(X, [E, E])) === missing
+    @test ampleness_index(filtered_tangent_bundle(full_flag_variety(TypeA{2}))) === missing
   end
 
   # ═══════════════════════════════════════════════════════════════════════════
