@@ -99,6 +99,52 @@ Return the number of filtration steps (graded pieces).
 n_filtration_steps(F::FilteredBundle) = length(F.pieces)
 
 """
+    is_ample(F::FilteredBundle) -> Union{Bool,Missing}
+
+Whether `F` is ample, as far as its graded pieces decide. Zero pieces are
+ignored, and the zero bundle is ample by convention.
+
+Return `true` if every graded piece is ample, because an extension of ample
+bundles is ample. Return `false` if the top piece is not ample, because it is
+a quotient of `F` and a quotient of an ample bundle is ample (Hartshorne,
+*Ample vector bundles*, MR0193092, Corollary 3.4 and Proposition 2.2).
+Return `missing` otherwise: ampleness then depends on the extension maps,
+which `FilteredBundle` does not record.
+
+# Examples
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> P = projective_space(1);
+
+julia> is_ample(FilteredBundle(P, [line_bundle(P, 1), structure_sheaf(P)]))
+false
+
+julia> is_ample(FilteredBundle(P, [structure_sheaf(P), line_bundle(P, 2)]))
+missing
+```
+"""
+function is_ample(F::FilteredBundle)
+  pieces = filter(!iszero, graded_pieces(F))
+  all(is_ample, pieces) && return true
+  return is_ample(last(pieces)) ? missing : false
+end
+
+"""
+    ampleness_index(F::FilteredBundle) -> Union{Int,Missing}
+
+Return [`ampleness_index`](@ref) of the unique nonzero graded piece of `F`.
+With several nonzero pieces, return zero if [`is_ample`](@ref) certifies
+ampleness and `missing` otherwise, since the extension maps can affect
+`k`-ampleness.
+"""
+function ampleness_index(F::FilteredBundle)
+  pieces = filter(!iszero, graded_pieces(F))
+  length(pieces) == 1 && return ampleness_index(only(pieces))
+  return is_ample(F) === true ? 0 : missing
+end
+
+"""
     total_bundle(F::FilteredBundle) -> CompletelyReducibleBundle
 
 Return the total bundle as a [`CompletelyReducibleBundle`](@ref),
