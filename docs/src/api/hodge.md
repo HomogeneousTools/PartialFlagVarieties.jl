@@ -43,6 +43,7 @@ julia> (H[2, 0], H[2, 1])
 ```@docs
 hodge_numbers
 twisted_hodge_numbers
+is_hodge_tate
 print_hodge_diamond
 ```
 
