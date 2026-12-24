@@ -94,7 +94,7 @@ export universal_subbundle, universal_quotient_bundle, spinor_bundle
 export is_ample, ampleness_index
 export is_orthogonal_grassmannian, is_projective_space, is_quadric
 export tautological_bundles, universal_subbundles
-export hodge_numbers, twisted_hodge_numbers, hochschild_cohomology
+export hodge_numbers, twisted_hodge_numbers, hochschild_cohomology, is_hodge_tate
 export PolyvectorParallelogram
 export ZeroLocus, ZeroLocusBundle, zero_locus, ambient_variety, defining_bundle, is_sublocus
 export is_complete_intersection

@@ -2941,20 +2941,20 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     X = projective_space(4)
     Es = beilinson_collection(X)
     @test length(Es) == 5
-    @test is_full_exceptional_sequence(Es, X)
+    @test is_full_length_exceptional_sequence(Es)
     @test is_strong_exceptional_sequence(Es)
     # dual Beilinson
     Ed = beilinson_collection_dual(X)
     @test length(Ed) == 5
-    @test is_full_exceptional_sequence(Ed, X)
+    @test is_full_length_exceptional_sequence(Ed)
     @test is_strong_exceptional_sequence(Ed)
   end
 
   @testset "Beilinson collection: type-A only" begin
     # The dual presentation Aₙ/Pₙ is still type A and must work.
     Xdual = Gr(3, 4)   # = dual ℙ³
-    @test is_full_exceptional_sequence(beilinson_collection(Xdual), Xdual)
-    @test is_full_exceptional_sequence(beilinson_collection_dual(Xdual), Xdual)
+    @test is_full_length_exceptional_sequence(beilinson_collection(Xdual))
+    @test is_full_length_exceptional_sequence(beilinson_collection_dual(Xdual))
 
     # Beilinson is type-A only: the non-type-A models of ℙⁿ recognised by
     # is_projective_space must be rejected (their homogeneous bundles do not
@@ -2972,18 +2972,18 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     Q3 = quadric(3)   # B_2/P_1
     Es3 = kapranov_collection(Q3)
     @test length(Es3) == 4   # = chi(Q^3)
-    @test is_full_exceptional_sequence(Es3, Q3)
+    @test is_full_length_exceptional_sequence(Es3)
 
     Q5 = quadric(5)   # B_3/P_1
     Es5 = kapranov_collection(Q5)
     @test length(Es5) == 6   # = chi(Q^5)
-    @test is_full_exceptional_sequence(Es5, Q5)
+    @test is_full_length_exceptional_sequence(Es5)
 
     # Even quadrics Q^{2m}: D_m/P_1, collection has n+2 elements
     Q4 = quadric(4)   # D_3/P_1
     Es4 = kapranov_collection(Q4)
     @test length(Es4) == 6   # = chi(Q^4)
-    @test is_full_exceptional_sequence(Es4, Q4)
+    @test is_full_length_exceptional_sequence(Es4)
   end
 
   @testset "schur_functor ranks on Gr(2,4)" begin
@@ -3013,7 +3013,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     X = Gr(2, 4)
     Es = kapranov_bundles_grassmannian(X)
     @test length(Es) == euler_characteristic(X)
-    @test is_full_exceptional_sequence(Es, X)
+    @test is_full_length_exceptional_sequence(Es)
     @test is_strong_exceptional_sequence(Es)
   end
 
@@ -3021,7 +3021,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     X = Gr(2, 5)
     Es = kapranov_bundles_grassmannian(X)
     @test length(Es) == euler_characteristic(X)   # = 10
-    @test is_full_exceptional_sequence(Es, X)
+    @test is_full_length_exceptional_sequence(Es)
     @test is_strong_exceptional_sequence(Es)
   end
 
@@ -3029,7 +3029,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     X = Gr(3, 6)
     Es = kapranov_bundles_grassmannian(X)
     @test length(Es) == euler_characteristic(X)   # = 20
-    @test is_full_exceptional_sequence(Es, X)
+    @test is_full_length_exceptional_sequence(Es)
     @test is_strong_exceptional_sequence(Es)
   end
 
@@ -3040,6 +3040,212 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test is_exceptional(structure_sheaf(X), Z)
     @test is_exceptional(line_bundle(X, 1), Z)
     @test is_exceptional_pair(structure_sheaf(X), line_bundle(X, 1), Z)
+  end
+
+  @testset "Exceptionality for bundles on a zero locus" begin
+    P4 = projective_space(4)
+    Z = zero_locus(line_bundle(P4, 3))
+    O0, O1 = structure_sheaf(Z), line_bundle(Z, 1)
+    @test is_exceptional(O0)
+    @test is_exceptional(O1)
+    @test !is_exceptional(O0 ⊕ O0)
+    @test !is_exceptional(zero_bundle(Z))
+    @test is_exceptional_pair(O0, O1)
+    @test !is_exceptional_pair(O1, O0)
+    @test is_strong_exceptional_pair(O0, O1)
+    @test !is_strong_exceptional_pair(O1, O0)
+    @test is_exceptional_sequence([O0, O1])
+    @test is_strong_exceptional_sequence([O0, O1])
+    @test !is_exceptional_sequence([O1, O0])
+    @test !is_strong_exceptional_sequence([O1, O0])
+    @test !is_exceptional_sequence([O0, O0])
+    @test is_exceptional_sequence(ZeroLocusBundle[])
+    @test is_strong_exceptional_sequence(ZeroLocusBundle[])
+    @test is_strong_exceptional_sequence(@view [O0, O1][1:2])
+
+    # The ambient API and the direct API certify the same cubic-threefold pair.
+    E, F = structure_sheaf(P4), line_bundle(P4, 1)
+    @test is_exceptional(E, Z) == is_exceptional(O0)
+    @test is_exceptional_pair(E, F, Z) == is_exceptional_pair(O0, O1)
+    @test is_strong_exceptional_pair(E, F, Z) == is_strong_exceptional_pair(O0, O1)
+    @test is_exceptional_sequence([E, F], Z) == is_exceptional_sequence([O0, O1])
+    @test is_strong_exceptional_sequence([E, F], Z) ==
+      is_strong_exceptional_sequence([O0, O1])
+
+    # The cache must distinguish zero loci in the same ambient variety.
+    quintic = zero_locus(line_bundle(P4, 5))
+    @test !is_exceptional(structure_sheaf(quintic))
+    @test !is_exceptional_sequence([E, F], quintic)
+    @test !is_strong_exceptional_sequence([E, F], quintic)
+    @test is_strong_exceptional_sequence([E, F], Z)
+  end
+
+  @testset "Exceptional and strong exceptional sequences differ" begin
+    # On P^1 × P^1, H^•(O(-1,2)) = 0 but h^1(O(1,-2)) = 2.
+    G = projective_space(1) * projective_space(1)
+    Z = zero_locus(zero_bundle(G))
+    O0 = structure_sheaf(Z)
+    L = restrict(Z, line_bundle(G, [1, -2]))
+    @test is_exceptional(L)
+    @test is_exceptional_pair(O0, L)
+    @test !is_strong_exceptional_pair(O0, L)
+    Es = [O0, L]
+    original = copy(Es)
+    @test is_exceptional_sequence(Es)
+    @test !is_strong_exceptional_sequence(Es)
+    @test Es == original
+
+    # Reordering the caller's vector must not mutate an existing cache key.
+    reverse!(Es)
+    @test !is_exceptional_sequence(Es)
+    @test !is_strong_exceptional_sequence(Es)
+    @test is_exceptional_sequence(original)
+    @test !is_strong_exceptional_sequence(original)
+  end
+
+  @testset "Intrinsic zero-locus bundles and symbolic self-Ext" begin
+    P3 = projective_space(3)
+    Z = zero_locus(line_bundle(P3, 1))  # a projective plane
+    @test is_exceptional(canonical_bundle(Z))
+    T = tangent_bundle(Z)
+    H = cohomology(dual(T) ⊗ T)
+    # The presentation constraints leave h^0 = 1 + x_0 and h^1 = x_0.
+    @test !is_determined(H)
+    @test H[0] - H[1] == 1
+    @test_logs begin
+      @test is_exceptional(T) === missing
+      @test is_exceptional_sequence([T]) === missing
+      @test is_strong_exceptional_sequence([T]) === missing
+    end
+    @test is_exceptional_sequence([T, T]) === false
+
+    # ⟨O, T(-1), O(1)⟩ has the length χ(ℙ²) = 3, but T stays undecided.
+    Es = [structure_sheaf(Z), twist(T, 1, -1), line_bundle(Z, 1)]
+    @test is_full_length_exceptional_sequence(Es) === missing
+    @test is_full_length_exceptional_sequence(Es[1:2]) === false
+    # The variety is read off the bundles, which must agree on it.
+    @test_throws ArgumentError is_full_length_exceptional_sequence(
+      Bundle[structure_sheaf(Z), structure_sheaf(P3)]
+    )
+    @test_throws ArgumentError is_full_length_exceptional_sequence(ZeroLocusBundle[])
+
+    # A determined obstruction: O on an elliptic curve has nonzero self-Ext^1.
+    cubic = zero_locus(line_bundle(projective_space(2), 3))
+    @test !is_exceptional(structure_sheaf(cubic))
+  end
+
+  @testset "Full length requires a diagonal Hodge diamond" begin
+    @test is_hodge_tate(Gr(2, 5)) === true
+    @test is_hodge_tate(full_flag_variety(TypeG2)) === true
+
+    # The Fano threefold cut out by a (1, 1, 2) divisor has χ = 2, the length
+    # of its exceptional pair of line bundles. But h^{1,2} = 3, so it has no
+    # full exceptional sequence at all.
+    X = projective_space(1) * projective_space(1) * projective_space(2)
+    Z = zero_locus(line_bundle(X, [1, 1, 2]))
+    Es = [restrict(Z, line_bundle(X, [-1, 0, 0])), structure_sheaf(Z)]
+    @test euler_characteristic(Z) == length(Es) == 2
+    @test hodge_numbers(Z)[1, 2] == 3
+    @test is_exceptional_sequence(Es) === true
+    @test is_full_length_exceptional_sequence(Es) === false
+    @test is_hodge_tate(Z) === false
+
+    # A plane has a diagonal Hodge diamond.
+    plane = zero_locus(line_bundle(projective_space(3), 1))
+    @test is_hodge_tate(plane) === true
+
+    # On the Fano fourfold with ZeroLocus62 label 52.4B the row of Ω¹ is
+    # (0, 2, x, -5 + x, 0), so no entry decides the question. But
+    # -χ(Ω¹) = -3 cannot be h^{1,1}.
+    V = zero_locus(
+      CompletelyReducibleBundle(
+        partial_flag_variety(TypeA{5}, (1, 2)), [[0, 0, 0, 0, 1], [0, 3, 0, 0, 0]]
+      ),
+    )
+    @test !is_determined(hodge_numbers(V)[1, 2])
+    @test !is_determined(hodge_numbers(V)[1, 3])
+    @test euler_characteristic(cotangent_bundle(V)) == 3
+    @test is_hodge_tate(V) === false
+
+    # On the Fano fourfold with ZeroLocus62 label 45.0T the computation leaves
+    # h^{1,2} symbolic and the Euler characteristics have the right signs, so
+    # the question stays open.
+    F = partial_flag_variety(TypeA{4}, (2, 3))
+    W = zero_locus(CompletelyReducibleBundle(F, [[1, 0, 0, 0], [1, 0, 1, 0]]))
+    @test !is_determined(hodge_numbers(W)[1, 2])
+    @test is_hodge_tate(W) === missing
+  end
+
+  @testset "Exceptional predicates require a common base" begin
+    P3 = projective_space(3)
+    Z = zero_locus(line_bundle(P3, 1))
+    W = zero_locus(line_bundle(P3, 2))
+    OZ, OW = structure_sheaf(Z), structure_sheaf(W)
+    @test_throws ArgumentError is_exceptional_pair(OZ, OW)
+    @test_throws ArgumentError is_strong_exceptional_pair(OZ, OW)
+    @test_throws ArgumentError is_exceptional_pair(structure_sheaf(P3), OZ)
+    @test_throws ArgumentError is_strong_exceptional_pair(OZ, structure_sheaf(P3))
+    @test_throws ArgumentError is_exceptional_sequence([OZ, OW])
+    # Validate the base even when an earlier object is already nonexceptional.
+    @test_throws ArgumentError is_strong_exceptional_sequence([OZ ⊕ OZ, OW])
+  end
+
+  @testset "Exceptionality for filtered bundles" begin
+    # ⟨O, T(-1), O(1)⟩ on ℙ², with the tangent bundle as a one-step filtration.
+    P2 = projective_space(2)
+    T = twist(filtered_tangent_bundle(P2), 1, -1)
+    Es = [structure_sheaf(P2), T, line_bundle(P2, 1)]
+    @test is_exceptional(T) === true
+    @test is_strong_exceptional_pair(Es[1], T) === true
+    @test is_exceptional_sequence(Es) === true
+    @test is_strong_exceptional_sequence(Es) === true
+    @test is_full_length_exceptional_sequence(Es) === true
+    @test is_exceptional_sequence(reverse(Es)) === false
+
+    # The pieces O(-2), O on ℙ¹ carry the split extension and the Euler
+    # sequence with middle term O(-1)². Both have χ(End) = 4.
+    P1 = projective_space(1)
+    L = line_bundle(P1, -2)
+    F = FilteredBundle(P1, [L, structure_sheaf(P1)])
+    @test is_exceptional(F) === false
+    # RHom(F, O(-2)) vanishes for O(-1)² but not for the split extension.
+    @test is_exceptional_pair(L, F) === missing
+    @test is_strong_exceptional_pair(L, F) === missing
+    @test is_exceptional_sequence([L, F]) === false
+
+    # Acyclic pieces decide a pair whatever the extension.
+    K = FilteredBundle(P2, [line_bundle(P2, -1), line_bundle(P2, -2)])
+    @test is_strong_exceptional_pair(line_bundle(P2, -3), K) === true
+
+    # An ambient filtered bundle does not pair with a bundle on a zero locus.
+    OZ = structure_sheaf(zero_locus(line_bundle(P2, 1)))
+    @test_throws ArgumentError is_exceptional_pair(K, OZ)
+    @test_throws ArgumentError is_exceptional_sequence(Bundle[K, OZ])
+  end
+
+  @testset "Catalecticant sixfold exceptional collections" begin
+    # Kuznetsov, arXiv:2611.07079, Proposition 4.2 and Theorem 1.1.
+    G = Gr(3, 7)
+    U, Q = universal_subbundle(G), universal_quotient_bundle(G)
+    A = exterior_power(dual(U), 2)
+    X = zero_locus(A ⊕ A)
+    B = [U, structure_sheaf(G), dual(U)]
+    C = vcat(
+      [exterior_power(dual(Q), 2)],
+      [twist(F, 1, t) for t in 0:2 for F in B],
+    )
+    D = vcat(
+      B, [exterior_power(Q, 2)],
+      [twist(F, 1, t) for t in 1:2 for F in B],
+    )
+    for ambient_collection in (C, D)
+      collection = [restrict(X, F) for F in ambient_collection]
+      @test is_exceptional_sequence(collection)
+      @test is_strong_exceptional_sequence(collection)
+      @test is_full_length_exceptional_sequence(collection) === true
+      @test is_exceptional_sequence(ambient_collection, X)
+      @test is_strong_exceptional_sequence(ambient_collection, X)
+    end
   end
 
   @testset "Exceptionality with symbolic Ext groups" begin
@@ -3086,6 +3292,8 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     E = line_bundle(X, [3, -2])
     @test is_exceptional_pair(E, F, Z) === missing
     @test is_strong_exceptional_pair(E, F, Z) === false
+    @test is_exceptional_pair(restrict(Z, E), restrict(Z, F)) === missing
+    @test is_strong_exceptional_pair(restrict(Z, E), restrict(Z, F)) === false
     @test is_exceptional(F, Z) === false
   end
 

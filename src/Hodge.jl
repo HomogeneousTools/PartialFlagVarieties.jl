@@ -448,6 +448,43 @@ function hodge_numbers(Z::ZeroLocus)
 end
 
 """
+    is_hodge_tate(X::PartialFlagVariety) -> Bool
+    is_hodge_tate(Z::ZeroLocus) -> Union{Bool,Missing}
+
+Whether the Hodge diamond is diagonal: ``\\mathrm{h}^{p,q} = 0`` for
+``p \\neq q``. A partial flag variety always is, as its cohomology is spanned by
+Schubert classes. So is every variety with a full exceptional sequence.
+
+For a zero locus, return `false` if an off-diagonal Hodge number is nonzero,
+or if ``(-1)^p \\chi(Z, \\Omega^p_Z)`` is negative for some ``p``: on a
+Hodge–Tate variety this number is ``\\mathrm{h}^{p,p}``, and it is known exactly
+even when [`hodge_numbers`](@ref) leaves entries undecided. Return `missing`
+if an off-diagonal entry stays undecided, and `true` otherwise.
+
+# Examples
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> X = projective_space(4);
+
+julia> is_hodge_tate(zero_locus(line_bundle(X, 2)))
+true
+
+julia> is_hodge_tate(zero_locus(line_bundle(X, 3)))  # h^{2,1} = 5 on a cubic threefold
+false
+```
+"""
+is_hodge_tate(::PartialFlagVariety) = true
+
+function is_hodge_tate(Z::ZeroLocus)
+  # Serre duality covers the cotangent powers above the middle.
+  any((-1)^p * _chi_omega_p_conormal(Z, p) < 0 for p in 0:(dimension(Z) ÷ 2)) &&
+    return false
+  H = hodge_numbers(Z)
+  all(_has_dimension(H[p, q], 0) for p in axes(H, 1), q in axes(H, 2) if p != q)
+end
+
+"""
     betti_numbers(Z::ZeroLocus) -> OffsetVector{AffineExpr}
 
 Return the Betti numbers ``b_k(Z) = \\dim \\mathrm{H}^k(Z, \\mathbb{Q})``
