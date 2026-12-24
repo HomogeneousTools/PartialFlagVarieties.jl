@@ -456,8 +456,10 @@ Whether the Hodge diamond is diagonal: ``\\mathrm{h}^{p,q} = 0`` for
 Schubert classes. So is every variety with a full exceptional sequence.
 
 For a zero locus, return `false` if an off-diagonal Hodge number is nonzero,
-`missing` if [`hodge_numbers`](@ref) leaves one undecided, and `true`
-otherwise.
+or if ``(-1)^p \\chi(Z, \\Omega^p_Z)`` is negative for some ``p``: on a
+Hodge–Tate variety this number is ``\\mathrm{h}^{p,p}``, and it is known exactly
+even when [`hodge_numbers`](@ref) leaves entries undecided. Return `missing`
+if an off-diagonal entry stays undecided, and `true` otherwise.
 
 # Examples
 ```jldoctest
@@ -475,6 +477,9 @@ false
 is_hodge_tate(::PartialFlagVariety) = true
 
 function is_hodge_tate(Z::ZeroLocus)
+  # Serre duality covers the cotangent powers above the middle.
+  any((-1)^p * _chi_omega_p_conormal(Z, p) < 0 for p in 0:(dimension(Z) ÷ 2)) &&
+    return false
   H = hodge_numbers(Z)
   all(_has_dimension(H[p, q], 0) for p in axes(H, 1), q in axes(H, 2) if p != q)
 end

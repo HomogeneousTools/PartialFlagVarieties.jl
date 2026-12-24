@@ -3113,8 +3113,22 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     plane = zero_locus(line_bundle(projective_space(3), 1))
     @test is_hodge_tate(plane) === true
 
+    # On the Fano fourfold with ZeroLocus62 label 52.4B the row of Ω¹ is
+    # (0, 2, x, -5 + x, 0), so no entry decides the question. But
+    # -χ(Ω¹) = -3 cannot be h^{1,1}.
+    V = zero_locus(
+      CompletelyReducibleBundle(
+        partial_flag_variety(TypeA{5}, (1, 2)), [[0, 0, 0, 0, 1], [0, 3, 0, 0, 0]]
+      ),
+    )
+    @test !is_determined(hodge_numbers(V)[1, 2])
+    @test !is_determined(hodge_numbers(V)[1, 3])
+    @test euler_characteristic(cotangent_bundle(V)) == 3
+    @test is_hodge_tate(V) === false
+
     # On the Fano fourfold with ZeroLocus62 label 45.0T the computation leaves
-    # h^{1,2} symbolic, so the question stays open.
+    # h^{1,2} symbolic and the Euler characteristics have the right signs, so
+    # the question stays open.
     F = partial_flag_variety(TypeA{4}, (2, 3))
     W = zero_locus(CompletelyReducibleBundle(F, [[1, 0, 0, 0], [1, 0, 1, 0]]))
     @test !is_determined(hodge_numbers(W)[1, 2])
