@@ -5,7 +5,8 @@ export RelativeZeroLocus, RelativeZeroLocusBundle
 
 A regular zero locus in a relative Grassmannian. Smoothness and regularity
 are assumptions about the chosen section, which is not stored.
-The optional global-generation check uses a sufficient relative certificate.
+The optional check requires [`is_globally_generated`](@ref) to certify global
+generation.
 """
 mutable struct RelativeZeroLocus
   const defining_bundle::RelativeGrassmannianBundle
@@ -15,7 +16,7 @@ end
 function zero_locus(F::RelativeGrassmannianBundle; check_global_generation::Bool=false)
   rank(F) <= dimension(variety(F)) ||
     throw(ArgumentError("Bundle rank exceeds ambient dimension."))
-  check_global_generation && !_relative_generation_certificate(F) &&
+  check_global_generation && is_globally_generated(F) !== true &&
     throw(
       ArgumentError(
         "Global generation of the relative defining bundle could not be certified."

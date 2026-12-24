@@ -5056,7 +5056,10 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       structure_sheaf(P),
       0;
       check_global_generation=true)
-    @test !is_strongly_fano(degeneracy_locus(structure_sheaf(P), line_bundle(P, 3), 0))
+    # A plane cubic is not Fano, but a missing certificate cannot show that.
+    @test is_strongly_fano(
+      degeneracy_locus(structure_sheaf(P), line_bundle(P, 3), 0)
+    ) === missing
     @test dimension(zero_locus(line_bundle(P, -1))) == 1
     @test_throws ArgumentError zero_locus(line_bundle(P, -1); check_global_generation=true)
     @test is_globally_generated(zero_bundle(P))
@@ -5074,6 +5077,15 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     G = GrassmannBundle(1, 2 * structure_sheaf(P))
     @test is_strongly_fano(zero_locus(O(G, 1); check_global_generation=true))
     @test_throws ArgumentError zero_locus(O(G, -1); check_global_generation=true)
+    @test is_globally_generated(O(G, 1)) === true
+    # O(-1) and the anticanonical lift O(3, -1) are not positive on the fibres.
+    @test is_globally_generated(O(G, -1)) === false
+    @test is_strongly_fano(zero_locus(O(G, 3))) === false
+    # On P(O ⊕ O(1)) the direct image O ⊕ O(-1) of O(1) is not globally
+    # generated, which leaves global generation of O(1) undecided.
+    twisted = GrassmannBundle(1, structure_sheaf(P) + line_bundle(P, 1))
+    @test is_globally_generated(O(twisted, 1)) === missing
+    @test_throws ArgumentError zero_locus(O(twisted, 1); check_global_generation=true)
 
     # The orbital smoothness bounds are also opt-in.
     Y = projective_space(10)
@@ -5164,7 +5176,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
 
     Z = degeneracy_locus(E, F, 1)
     W = degeneracy_locus(E, F, 2)
-    @test !is_strongly_fano(W)
+    @test is_strongly_fano(W) === missing
     @test_throws ArgumentError tensor_product(structure_sheaf(Z), structure_sheaf(W))
     @test_throws ArgumentError DegeneracyLocusBundle(
       Z, structure_sheaf(incidence_resolution(W))
@@ -5174,7 +5186,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     P = projective_space(2)
     C = degeneracy_locus(structure_sheaf(P), line_bundle(P, 3), 0)
     @test incidence_resolution(C) isa ZeroLocus
-    @test !is_strongly_fano(C)
+    @test is_strongly_fano(C) === missing
     @test chi(structure_sheaf(C)) == 0
     @test degree(line_bundle(C, 1)) == 3
   end

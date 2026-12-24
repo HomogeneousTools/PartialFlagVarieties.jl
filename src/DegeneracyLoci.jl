@@ -139,43 +139,40 @@ hochschild_cohomology(Z::DegeneracyLocus; kwargs...) =
 euler_characteristic(Z::DegeneracyLocus) = euler_characteristic(incidence_resolution(Z))
 
 """
-    is_strongly_fano(Z::DegeneracyLocus) -> Bool
+    is_strongly_fano(Z::DegeneracyLocus) -> Union{Bool,Missing}
 
 A sufficient anticanonical positivity certificate for the degeneracy locus.
 The expected deeper stratum must be absent. The query then checks for an
 ample lift on the incidence ambient, or an ample line on the base descending
 from the incidence anticanonical bundle.
 
-As for `ZeroLocus`, smoothness, nonemptiness and regularity are assumptions
-about the section. A false result means no certificate was found; it does
-not prove that the locus is not Fano.
+Return `true` if a certificate is found and `missing` otherwise. The test
+never returns `false`, because a missing certificate does not prove that the
+locus is not Fano. As for `ZeroLocus`, smoothness, nonemptiness and regularity
+are assumptions about the section.
 """
 function is_strongly_fano(Z::DegeneracyLocus)
   d = dimension(base_variety(Z)) - rank(Z.data.base_equations)
-  Z.data.lower_codimension > d || return false
+  Z.data.lower_codimension > d || return missing
   R = incidence_resolution(Z)
-  is_strongly_fano(R) && return true
+  is_strongly_fano(R) === true && return true
   if R isa ZeroLocus && Z.construction == :determinantal
     R = determinantal_resolution(Z.data.E, Z.data.F, Z.data.r;
       presentation=:relative, base_equations=Z.data.base_equations)
   end
-  R isa RelativeZeroLocus || return false
+  R isa RelativeZeroLocus || return missing
   G = ambient_variety(R)
   L = tensor_product(anticanonical_bundle(G), dual(det(defining_bundle(R))))
   images = pushforward(G, L)
-  rank(images[0]) == 1 && is_ample(_relative_total(images[0]))
+  return rank(images[0]) == 1 && is_ample(_relative_total(images[0])) ? true : missing
 end
 
 # ─── Geometry certificates ───────────────────────────────────────────────
 
-# A dominant graded piece is globally generated and has no higher cohomology.
-# Induction through the filtration therefore lifts its generating sections.
-_generation_certificate(F::CompletelyReducibleBundle) = is_globally_generated(F)
-_generation_certificate(F::FilteredBundle) = all(is_globally_generated, graded_pieces(F))
-
 function _require_generation(F::AmbientBundle, name::AbstractString)
-  _generation_certificate(F) && return nothing
-  reason = if F isa FilteredBundle
+  generated = is_globally_generated(F)
+  generated === true && return nothing
+  reason = if ismissing(generated)
     "Global generation could not be certified"
   else
     "The bundle is not globally generated"
@@ -199,22 +196,40 @@ function _check_degeneracy_geometry(
   nothing
 end
 
-function _relative_generation_certificate(F::RelativeGrassmannianBundle)
+"""
+    is_globally_generated(F::RelativeGrassmannianBundle) -> Union{Bool,Missing}
+
+Whether `F` is globally generated, as far as its graded pieces and their
+direct images decide.
+
+A piece is globally generated if its summands are dominant on the fibres and
+its direct image on the base is globally generated. It is not globally
+generated if a summand is not dominant on the fibres. Return `true` if every
+piece is globally generated, `false` if the top piece is not, and `missing`
+otherwise.
+"""
+function is_globally_generated(F::RelativeGrassmannianBundle)
   G = variety(F)
-  b, n = rank(dynkin_type(base_variety(G))), Int(rank(G.bundle))
-  for piece in _relative_pieces(F.representation)
-    # The central GL(n) character is unrestricted; the other fibre coordinates
-    # must be dominant for the relative evaluation map to be surjective.
-    for rep in components(piece)
-      c = coefficients(p_dominant_weight(rep))
-      all(>=(0), c[(b + 1):(b + n - 1)]) || return false
-    end
-    images = pushforward(G, RelativeGrassmannianBundle(G, piece))
-    _generation_certificate(images[0]) || return false
-  end
-  true
+  pieces = filter(!iszero, _relative_pieces(F.representation))
+  generated = [_is_piece_globally_generated(G, piece) for piece in pieces]
+  all(isequal(true), generated) && return true
+  return last(generated) === false ? false : missing
 end
 
+function _is_piece_globally_generated(G::GrassmannBundle, piece::CompletelyReducibleBundle)
+  b, n = rank(dynkin_type(base_variety(G))), Int(rank(G.bundle))
+  # The central GL(n) character is unrestricted; the other fibre coordinates
+  # must be dominant for the relative evaluation map to be surjective.
+  all(components(piece)) do rep
+    c = coefficients(p_dominant_weight(rep))
+    all(>=(0), c[(b + 1):(b + n - 1)])
+  end || return false
+  image = pushforward(G, RelativeGrassmannianBundle(G, piece))[0]
+  return is_globally_generated(image) === true ? true : missing
+end
+
+# Ampleness of a line bundle on a Grassmann bundle: `false` if it is not
+# positive on the fibres, `true` if the certificate below applies.
 function _relative_ample_certificate(L::RelativeGrassmannianBundle)
   rank(L) == 1 || return false
   G = variety(L)
@@ -227,16 +242,18 @@ function _relative_ample_certificate(L::RelativeGrassmannianBundle)
   H = line_bundle(base_variety(G), ones(Int, picard_rank(base_variety(G))))
   # Relative very ampleness plus generation gives a closed embedding into
   # X × P^N. Tensoring with an ample line on X is then ample.
-  _relative_generation_certificate(tensor_product(L, pullback(G, dual(H))))
+  twisted = tensor_product(L, pullback(G, dual(H)))
+  return is_globally_generated(twisted) === true ? true : missing
 end
 
 """
-    is_strongly_fano(Z::RelativeZeroLocus)
+    is_strongly_fano(Z::RelativeZeroLocus) -> Union{Bool,Missing}
 
-A sufficient certificate that the adjunction anticanonical line has an ample
-lift to the relative ambient. A false result means the certificate failed;
-it does not prove that the locus is not Fano. Regularity and nonemptiness
-remain assumptions about the section.
+Whether the adjunction anticanonical line bundle has an ample lift to the
+relative ambient. Return `true` if a sufficient certificate is found, `false`
+if the lift is not ample because it is not positive on the fibres, and
+`missing` otherwise. Regularity and nonemptiness remain assumptions about the
+section.
 """
 function is_strongly_fano(Z::RelativeZeroLocus)
   G = ambient_variety(Z)

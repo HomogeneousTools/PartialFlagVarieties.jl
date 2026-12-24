@@ -78,8 +78,9 @@ coranks, and filtered input and base equations.
 The determinantal, Pfaffian, symmetric and orbital locus constructors accept
 `check_global_generation=false`, `check_smoothness=false`, and `check_nonempty=false`.
 Global generation is exact for completely reducible homogeneous section bundles.
-For filtered bundles, dominant graded pieces give a sufficient certificate;
-failure of that certificate does not prove the extension is not generated.
+For filtered bundles and for bundles on a relative Grassmannian,
+[`is_globally_generated`](@ref) returns `missing` if its sufficient certificate
+fails without disproving global generation. The check accepts only `true`.
 The smoothness check also verifies global generation of the base equations
 and excludes the deeper stratum by expected codimension.
 The nonemptiness check computes the top intersection of a certified ample
@@ -99,8 +100,10 @@ its resolution, then looks for an ample anticanonical lift on the incidence
 ambient or an ample anticanonical line descending from the base.
 This can certify a Fano degeneracy locus even when
 `is_strongly_fano(incidence_resolution(Z))` is false.
-A negative result does not prove that the locus is not Fano:
+For a degeneracy locus the query returns `true` or `missing`, never `false`:
 the restriction can be ample even when the ambient lift is not.
+For a `RelativeZeroLocus` it returns `false` if the anticanonical lift is not
+positive on the fibres, and `missing` if no certificate is found.
 These queries assume a smooth, nonempty regular locus and do not certify
 those assumptions themselves.
 No general `is_fano` predicate is provided.
