@@ -3097,6 +3097,38 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test_throws ArgumentError is_strong_exceptional_sequence([OZ ⊕ OZ, OW])
   end
 
+  @testset "Exceptionality for filtered bundles" begin
+    # ⟨O, T(-1), O(1)⟩ on ℙ², with the tangent bundle as a one-step filtration.
+    P2 = projective_space(2)
+    T = twist(filtered_tangent_bundle(P2), 1, -1)
+    Es = [structure_sheaf(P2), T, line_bundle(P2, 1)]
+    @test is_exceptional(T) === true
+    @test is_strong_exceptional_pair(Es[1], T) === true
+    @test is_exceptional_sequence(Es) === true
+    @test is_strong_exceptional_sequence(Es) === true
+    @test is_exceptional_sequence(reverse(Es)) === false
+
+    # The pieces O(-2), O on ℙ¹ carry the split extension and the Euler
+    # sequence with middle term O(-1)². Both have χ(End) = 4.
+    P1 = projective_space(1)
+    L = line_bundle(P1, -2)
+    F = FilteredBundle(P1, [L, structure_sheaf(P1)])
+    @test is_exceptional(F) === false
+    # RHom(F, O(-2)) vanishes for O(-1)² but not for the split extension.
+    @test is_exceptional_pair(L, F) === missing
+    @test is_strong_exceptional_pair(L, F) === missing
+    @test is_exceptional_sequence([L, F]) === false
+
+    # Acyclic pieces decide a pair whatever the extension.
+    K = FilteredBundle(P2, [line_bundle(P2, -1), line_bundle(P2, -2)])
+    @test is_strong_exceptional_pair(line_bundle(P2, -3), K) === true
+
+    # An ambient filtered bundle does not pair with a bundle on a zero locus.
+    OZ = structure_sheaf(zero_locus(line_bundle(P2, 1)))
+    @test_throws ArgumentError is_exceptional_pair(K, OZ)
+    @test_throws ArgumentError is_exceptional_sequence(Bundle[K, OZ])
+  end
+
   @testset "Catalecticant sixfold exceptional collections" begin
     # Kuznetsov, arXiv:2611.07079, Proposition 4.2 and Theorem 1.1.
     G = Gr(3, 7)

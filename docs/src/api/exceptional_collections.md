@@ -19,6 +19,33 @@ is_strong_exceptional_sequence
 is_full_exceptional_sequence
 ```
 
+## Filtered bundles
+
+The predicates also accept a [`FilteredBundle`](@ref), alone or together with
+completely reducible bundles on the same variety. Its cohomology comes from the
+spectral sequence of the filtration, so a test returns `missing` if the graded
+pieces do not decide it.
+
+On ``\mathbb{P}^1`` the pieces ``\mathcal{O}(-2)`` and ``\mathcal{O}`` carry the
+split extension and the Euler sequence with middle term
+``\mathcal{O}(-1)^{\oplus 2}``. Only for the latter does
+``\operatorname{RHom}(\mathcal{F}, \mathcal{O}(-2))`` vanish. Neither bundle is
+exceptional, because ``\chi(\mathcal{F}^\vee \otimes \mathcal{F}) = 4``.
+
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> P = projective_space(1);
+
+julia> F = FilteredBundle(P, [line_bundle(P, -2), structure_sheaf(P)]);
+
+julia> is_exceptional_pair(line_bundle(P, -2), F)
+missing
+
+julia> is_exceptional(F)
+false
+```
+
 ## Bundles on zero loci
 
 Define bundles on a zero locus once and use the same exceptionality predicates.
@@ -78,7 +105,8 @@ the following methods check exceptionality of the **restrictions** ``\mathcal{E}
 via the Koszul resolution. These methods restrict the bundles to `Z` and
 use the same checks as the direct methods above.
 
-The ambient tests return `Bool`. On a zero locus, the tests return `true`
+The tests on completely reducible bundles return `Bool`. For filtered bundles
+and on a zero locus, the tests return `true`
 if all required conditions hold, `false` if any condition provably fails,
 and `missing` if the computation is inconclusive. An undecided pair does
 not prevent a later pair from ruling out the sequence.

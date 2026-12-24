@@ -87,6 +87,9 @@ is_acyclic(H::Cohomology{AffineExpr}) = _matches_cohomology(H.entries, 0)
 
 # Test for the dimension vector (h0, 0, …, 0). Acyclicity requires h0 = 0,
 # whereas an exceptional object's self-Ext groups require h0 = 1.
+_matches_cohomology(entries::AbstractVector{<:Integer}, h0::Int) =
+  all(h == (i == 1 ? h0 : 0) for (i, h) in enumerate(entries))
+
 function _matches_cohomology(entries::AbstractVector{AffineExpr}, h0::Int)
   determined = true
   for (i, h) in enumerate(entries)
