@@ -4146,15 +4146,15 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test all(M2[p, q] == 0 for p in 0:3, q in 0:3 if p + q < 3)
   end
 
-  @testset "is_ample_line_bundle" begin
+  @testset "is_ample: line bundles" begin
     X = Gr(2, 4)
-    @test is_ample_line_bundle(line_bundle(X, 1))
-    @test !is_ample_line_bundle(structure_sheaf(X))
-    @test !is_ample_line_bundle(line_bundle(X, -1))
-    @test !is_ample_line_bundle(universal_subbundle(X))
+    @test is_ample(line_bundle(X, 1))
+    @test !is_ample(structure_sheaf(X))
+    @test !is_ample(line_bundle(X, -1))
+    @test !is_ample(universal_subbundle(X))
     X2 = partial_flag_variety(TypeA{3}, (1, 3))
-    @test is_ample_line_bundle(line_bundle(X2, [1, 2]))
-    @test !is_ample_line_bundle(line_bundle(X2, [1, 0]))
+    @test is_ample(line_bundle(X2, [1, 2]))
+    @test !is_ample(line_bundle(X2, [1, 0]))
   end
 
   @testset "is_ample" begin
@@ -4189,7 +4189,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
       for degrees in (ones(Int, picard_rank(Y)), zeros(Int, picard_rank(Y)),
         -ones(Int, picard_rank(Y)))
         L = line_bundle(Y, degrees)
-        @test is_ample(L) == is_ample_line_bundle(L)
+        @test is_ample(L) == all(>(0), picard_degrees(L))
       end
     end
     F = partial_flag_variety(TypeA{3}, (1, 3))

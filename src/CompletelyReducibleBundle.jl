@@ -481,39 +481,12 @@ function picard_degrees(E::CompletelyReducibleBundle)
 end
 
 """
-    is_ample_line_bundle(E::CompletelyReducibleBundle) -> Bool
-
-Whether `E` is an ample line bundle: rank 1 with strictly positive degree
-at every marked node.  Returns `false` for bundles of rank different
-from 1.  The restriction of an ample line bundle to a subvariety is again
-ample.
-
-# Examples
-```jldoctest
-julia> using PartialFlagVarieties
-
-julia> X = Gr(2, 4);
-
-julia> is_ample_line_bundle(line_bundle(X, 1))
-true
-
-julia> is_ample_line_bundle(structure_sheaf(X))
-false
-
-julia> is_ample_line_bundle(universal_subbundle(X))
-false
-```
-"""
-function is_ample_line_bundle(E::CompletelyReducibleBundle)
-  rank(E) == 1 && all(>(0), picard_degrees(E))
-end
-
-"""
     is_ample(E::CompletelyReducibleBundle) -> Bool
 
 Whether `E` is ample. Each irreducible summand must have strictly positive
 ambient highest-weight coordinates at every marked Dynkin node. Its
 coordinates at the unmarked nodes are already nonnegative by Levi dominance.
+For a line bundle these coordinates are its [`picard_degrees`](@ref).
 The zero bundle is ample by convention.
 
 This is the completely reducible case of Snow's ampleness criterion
