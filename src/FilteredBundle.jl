@@ -74,6 +74,8 @@ struct FilteredBundle <: Bundle
   end
 end
 
+_cache_bytes(F::FilteredBundle) = sum(_cache_bytes, F.pieces; init=64)
+
 # ─── Accessors ───────────────────────────────────────────────────────────────
 
 """
@@ -163,10 +165,11 @@ true
 ```
 """
 function total_bundle(F::FilteredBundle)
-  all_components = IrrepLevi[
-    component for piece in F.pieces for component in components(piece)
-  ]
-  CompletelyReducibleBundle(F.variety, all_components)
+  collector = _SummandCollector()
+  for piece in F.pieces
+    _add!(collector, piece.summands)
+  end
+  _bundle(F.variety, collector.summands)
 end
 
 """
@@ -221,18 +224,18 @@ function tensor_product(F::FilteredBundle, G::FilteredBundle)
     ),
   )
 
-  terms = Dict{Int,Vector{IrrepLevi}}()
+  terms = Dict{Int,_SummandCollector}()
   for (i, piece_F) in enumerate(graded_pieces(F))
     for (j, piece_G) in enumerate(graded_pieces(G))
       piece = tensor_product(piece_F, piece_G)
-      append!(get!(terms, i + j, IrrepLevi[]), components(piece))
+      _add!(get!(_SummandCollector, terms, i + j), piece.summands)
     end
   end
 
   FilteredBundle(
     variety(F),
     CompletelyReducibleBundle[
-      CompletelyReducibleBundle(variety(F), terms[degree]) for
+      _bundle(variety(F), terms[degree].summands) for
       degree in sort!(collect(keys(terms)))
     ],
   )
@@ -396,7 +399,7 @@ function _graded_power(power, F::FilteredBundle, k::Integer)
 
   pieces = graded_pieces(F)
   s = length(pieces)
-  weight_terms = Dict{Int,Vector{IrrepLevi}}()
+  weight_terms = Dict{Int,_SummandCollector}()
 
   for α in multiexponents(s, k)
     factors = CompletelyReducibleBundle[]
@@ -408,13 +411,13 @@ function _graded_power(power, F::FilteredBundle, k::Integer)
     isempty(factors) && continue
     term = reduce(tensor_product, factors)
     filtration_degree = sum(i * α[i] for i in 1:s)
-    append!(get!(weight_terms, filtration_degree, IrrepLevi[]), components(term))
+    _add!(get!(_SummandCollector, weight_terms, filtration_degree), term.summands)
   end
 
   FilteredBundle(
     F.variety,
     CompletelyReducibleBundle[
-      CompletelyReducibleBundle(F.variety, weight_terms[filtration_degree]) for
+      _bundle(F.variety, weight_terms[filtration_degree].summands) for
       filtration_degree in sort!(collect(keys(weight_terms)))
     ],
   )

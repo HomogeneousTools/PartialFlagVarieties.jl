@@ -278,9 +278,7 @@ different twists are requested.
 """
 function _koszul_wedges!(Z::ZeroLocus)
   if Z.koszul_wedges === nothing
-    r = Int(rank(Z.defining_bundle))
-    E_dual = dual(Z.defining_bundle)
-    Z.koszul_wedges = CompletelyReducibleBundle[exterior_power(E_dual, i) for i in 0:r]
+    Z.koszul_wedges = _exterior_powers(dual(Z.defining_bundle))
   end
   Z.koszul_wedges
 end
@@ -348,18 +346,10 @@ end
 #  Memory-efficient Koszul cohomology (bypass CRB construction)
 # ═══════════════════════════════════════════════════════════════════════════════
 
-# Cache: (a, b) → [(degree, dimension), ...] from BWB applied to tensor_product(a, b).
-# Populated lazily; avoids repeated borel_weil_bott + degree calls.
-const _BWB_PAIR_CACHE = let b = _default_cache_budget()
-  LRU{Tuple{IrrepLevi,IrrepLevi},Vector{Pair{Int,BigInt}}}(;
-    maxsize=_cache_maxsize(b, _DEFAULT_BWB_FRAC * 0.8),
-    by=Base.summarysize,
-  )
-end
 const _COTANGENT_POWER_CACHE = let b = _default_cache_budget()
   LRU{Tuple{MarkedDynkinType,Int},CompletelyReducibleBundle}(;
     maxsize=_cache_maxsize(b, _DEFAULT_STRUCTURAL_FRAC * 0.1),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 
@@ -373,7 +363,7 @@ end
 const _FILTERED_COTANGENT_POWER_CACHE = let b = _default_cache_budget()
   LRU{Tuple{MarkedDynkinType,Int},FilteredBundle}(;
     maxsize=_cache_maxsize(b, _DEFAULT_STRUCTURAL_FRAC * 0.1),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 
@@ -395,18 +385,30 @@ Compute and cache the BWB contributions `[(deg, dim), ...]` for
 acyclic.
 """
 function _bwb_pair(a::IrrepLevi, b::IrrepLevi)
-  get!(_BWB_PAIR_CACHE, _unordered_pair(a, b)) do
+  caches = _caches(marked_dynkin_type(a))
+  _memoize!(caches, caches.cohomology_of_products, _unordered_pair(a, b)) do
     by_degree = Dict{Int,BigInt}()
-    for (c, mult) in _tensor_product_terms(a, b)
-      λ = p_dominant_weight(c)
-      bwb = borel_weil_bott(λ)
-      bwb === nothing && continue
-      deg, μ = bwb
-      by_degree[deg] = get(by_degree, deg, BigInt(0)) + BigInt(mult) * BigInt(degree(μ))
+    for (c, multiplicity) in _tensor_product_terms(a, b)
+      degree_of_cohomology, dimension_of_cohomology = _summand_cohomology(caches, c)
+      degree_of_cohomology < 0 && continue
+      by_degree[degree_of_cohomology] =
+        get(by_degree, degree_of_cohomology, BigInt(0)) +
+        multiplicity * dimension_of_cohomology
     end
     Pair{Int,BigInt}[deg => dim for (deg, dim) in by_degree]
   end
 end
+
+# Borel–Weil–Bott for one irreducible bundle: the degree of its cohomology and
+# the dimension of that cohomology, with degree -1 if it is acyclic.
+function _summand_cohomology(caches::_VarietyCaches, c::IrrepLevi)
+  _memoize!(caches, caches.cohomology_of_summands, c) do
+    bwb = _borel_weil_bott_uncached(p_dominant_weight(c))
+    bwb === nothing ? (-1, BigInt(0)) : (bwb[1], BigInt(degree(bwb[2])))
+  end
+end
+
+_borel_weil_bott_uncached(λ::WeightLatticeElem{DT,R}) where {DT,R} = borel_weil_bott(λ, 1:R)
 
 """
     _koszul_dimensions(Z::ZeroLocus, F::CompletelyReducibleBundle)
@@ -872,7 +874,7 @@ function fano_index(Z::ZeroLocus)
   )
   m = marked[1]
   det_E = det(Z.defining_bundle)
-  deg_det = p_dominant_weight(only(det_E.components)).vec[m]
+  deg_det = p_dominant_weight(only(components(det_E))).vec[m]
   fano_index(Z.ambient) - deg_det
 end
 

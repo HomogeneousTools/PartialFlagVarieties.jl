@@ -7,6 +7,34 @@ export levi_permutation
 export marked_dynkin_diagram
 export is_exceptional_type
 
+# What is derived from a Dynkin type and its marked nodes. Computed once and
+# owned by the `MarkedDynkinType`, so that reading it is a field access.
+mutable struct _MarkedDynkinData
+  const unmarked::Tuple{Vararg{Int}}
+  const levi::Union{Nothing,DataType}
+  const levi_permutation::Tuple{Vararg{Int}}
+  const central_scaling_factor::Int
+  const decomposition_matrix::Matrix{Rational{Int}}
+  const decomposition_matrix_inv::Matrix{Rational{Int}}
+  const dimension::Int
+  # The two matrices in integer form, with concretely typed node lists:
+  # central = central_matrix * λ, and
+  # λ = (ambient_from_central * central + ambient_from_semisimple * semisimple) ÷ ambient_denominator.
+  const marked_nodes::Vector{Int}
+  const levi_nodes::Vector{Int}
+  const central_matrix::Matrix{Int}
+  const ambient_from_central::Matrix{Int}
+  const ambient_from_semisimple::Matrix{Int}
+  const ambient_denominator::Int
+  # The zero weights of the ambient type and of the Levi type (of `TypeA{1}` for
+  # a Borel subgroup): prototypes from which weights of these types are built.
+  const zero_weight::WeightLatticeElem
+  const levi_zero_weight::WeightLatticeElem
+  # The caches of the variety, a `_VarietyCaches`: that type needs `IrrepLevi`,
+  # which is defined later. Replaced by `clear_caches!`.
+  caches::Any
+end
+
 """
     MarkedDynkinType(DT::Type{<:DynkinType}, marked)
 
@@ -15,7 +43,7 @@ Runtime description of a partial flag variety ``\\mathrm{G}/\\mathrm{P}``, given
 
 The marked nodes are stored as runtime data rather than type parameters, while
 derived invariants such as the Levi type, decomposition matrix, and dimension
-are cached on first use.
+are computed once, when the value is constructed.
 
 # Examples
 ```jldoctest
@@ -33,6 +61,8 @@ julia> unmarked_nodes(mdt)
 struct MarkedDynkinType
   dynkin::DataType
   marked::Tuple{Vararg{Int}}
+  hash::UInt
+  data::_MarkedDynkinData
 
   function MarkedDynkinType(dynkin::DataType, marked::Tuple{Vararg{Int}})
     dynkin <: DynkinType || throw(ArgumentError("Expected a Dynkin type, got $dynkin"))
@@ -52,7 +82,7 @@ struct MarkedDynkinType
       "Marked nodes must be distinct, got $marked"
     ))
 
-    new(dynkin, marked)
+    new(dynkin, marked, hash(marked, hash(dynkin)), _marked_dynkin_data(dynkin, marked))
   end
 end
 
@@ -88,26 +118,16 @@ MarkedDynkinType(::Type{DT}, marked::Integer) where {DT<:DynkinType} = MarkedDyn
   DT, (Int(marked),)
 )
 
-struct _MarkedDynkinData
-  unmarked::Tuple{Vararg{Int}}
-  levi::Union{Nothing,DataType}
-  levi_permutation::Tuple{Vararg{Int}}
-  central_scaling_factor::Int
-  decomposition_matrix::Matrix{Rational{Int}}
-  decomposition_matrix_inv::Matrix{Rational{Int}}
-  dimension::Int
-end
+_cache_bytes(data::_MarkedDynkinData) = 256 + 32 * length(data.decomposition_matrix)
 
 const _marked_dynkin_cache = let b = _default_cache_budget()
-  LRU{MarkedDynkinType,_MarkedDynkinData}(;
+  LRU{Tuple{DataType,Tuple{Vararg{Int}}},_MarkedDynkinData}(;
     maxsize=_cache_maxsize(b, _DEFAULT_STRUCTURAL_FRAC * 0.4),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 
-function _compute_marked_dynkin_data(mdt::MarkedDynkinType)
-  DT = dynkin_type(mdt)
-  marked = marked_nodes(mdt)
+function _compute_marked_dynkin_data(DT::DataType, marked::Tuple{Vararg{Int}})
   R = rank(DT)
 
   unmarked = Tuple(i for i in 1:R if !(i in marked))
@@ -135,13 +155,30 @@ function _compute_marked_dynkin_data(mdt::MarkedDynkinType)
   n_pos_G = n_positive_roots(DT)
   n_pos_L = levi === nothing ? 0 : n_positive_roots(levi)
 
-  _MarkedDynkinData(unmarked, levi, perm, scaling, M, Minv, n_pos_G - n_pos_L)
+  marked_vector = collect(Int, marked)
+  levi_nodes = collect(Int, perm)
+  central_matrix = Int[Int(M[m, k] * scaling) for m in marked_vector, k in 1:R]
+  from_central = Rational{Int}[Minv[i, m] // scaling for i in 1:R, m in marked_vector]
+  from_semisimple = Rational{Int}[Minv[i, u] for i in 1:R, u in levi_nodes]
+  ambient_denominator = reduce(
+    lcm, denominator.(from_central); init=reduce(lcm, denominator.(from_semisimple); init=1)
+  )
+  _MarkedDynkinData(
+    unmarked, levi, perm, scaling, M, Minv, n_pos_G - n_pos_L,
+    marked_vector, levi_nodes, central_matrix,
+    Int.(from_central .* ambient_denominator), Int.(from_semisimple .* ambient_denominator),
+    ambient_denominator,
+    WeightLatticeElem(DT), WeightLatticeElem(levi === nothing ? TypeA{1} : levi),
+    _new_variety_caches(),
+  )
 end
 
-_mdt_data(mdt::MarkedDynkinType) =
-  get!(_marked_dynkin_cache, mdt) do
-    _compute_marked_dynkin_data(mdt)
+_marked_dynkin_data(DT::DataType, marked::Tuple{Vararg{Int}}) =
+  get!(_marked_dynkin_cache, (DT, marked)) do
+    _compute_marked_dynkin_data(DT, marked)
   end
+
+_mdt_data(mdt::MarkedDynkinType) = mdt.data
 
 """
     dynkin_type(mdt::MarkedDynkinType) -> Type{<:DynkinType}
@@ -392,9 +429,13 @@ function _marked_diagram_E(::Type{DT}, marked) where {DT<:TypeE}
 end
 
 Base.:(==)(a::MarkedDynkinType, b::MarkedDynkinType) =
-  dynkin_type(a) == dynkin_type(b) && marked_nodes(a) == marked_nodes(b)
+  a === b ||
+  (
+    a.hash == b.hash && dynkin_type(a) == dynkin_type(b) &&
+    marked_nodes(a) == marked_nodes(b)
+  )
 
-Base.hash(mdt::MarkedDynkinType, h::UInt) = hash((dynkin_type(mdt), marked_nodes(mdt)), h)
+Base.hash(mdt::MarkedDynkinType, h::UInt) = hash(mdt.hash, h)
 
 """
     is_exceptional_type(DT::Type{<:DynkinType}) -> Bool

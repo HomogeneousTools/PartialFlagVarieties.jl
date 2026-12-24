@@ -38,11 +38,15 @@ const _MIN_CACHE_BUDGET = 256 * 1024^2  # 256 MiB floor
 
 _default_cache_budget() = max(div(Int(Sys.total_memory()), 10), _MIN_CACHE_BUDGET)
 
-const _DEFAULT_TENSOR_FRAC = 0.70
 const _DEFAULT_BWB_FRAC = 0.20
 const _DEFAULT_STRUCTURAL_FRAC = 0.10
 
 _cache_maxsize(budget::Int, fraction::Float64) = max(1, round(Int, budget * fraction))
+
+# The size in bytes of a cache entry, estimated from its length. `Base.summarysize`
+# walks the whole value at every insertion.
+_cache_bytes(::Any) = 256
+_cache_bytes(value::AbstractVector) = 64 + 256 * length(value)
 
 # ─── Core types and infrastructure ───────────────────────────────────────────
 

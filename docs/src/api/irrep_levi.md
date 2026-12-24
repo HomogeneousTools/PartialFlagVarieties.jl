@@ -54,8 +54,8 @@ integers (the character coordinates times the
 !!! note "Caching of tensor products"
     Tensor products of `IrrepLevi` decompose via Semisimple.jl character arithmetic,
     which involves computing tensor product branching rules from Weyl character
-    data. This is the hottest path in the package and is **LRU-cached**: see
-    [`PartialFlagVarieties.configure_caches!`](@ref) for tuning the cache budget.
+    data. This is the hottest path in the package and is **cached by the variety**:
+    see [`PartialFlagVarieties.clear_caches!`](@ref) for releasing the caches.
 
 ## Type
 

@@ -32,8 +32,8 @@ export borel_weil_bott
 # key, since one weight has a different answer for each subsystem.
 const _BWB_WEIGHT_CACHE = let b = _default_cache_budget()
   LRU{WeightLatticeElem,Union{Nothing,Tuple{Int,WeightLatticeElem}}}(;
-    maxsize=_cache_maxsize(b, _DEFAULT_BWB_FRAC * 0.2),
-    by=Base.summarysize,
+    maxsize=_cache_maxsize(b, _DEFAULT_BWB_FRAC),
+    by=_cache_bytes,
   )
 end
 
@@ -206,55 +206,29 @@ end
 # ═══════════════════════════════════════════════════════════════════════════════
 
 """
-    _weight_counts(comps, sentinel::WeightLatticeElem) -> Dict
-
-Count equal ambient weights in `comps` without specializing the caller on the
-rank-specific `WeightLatticeElem{DT,R}` type.
-
-The first-pass latency for workloads that iterate over many Grassmannian ranks
-is dominated by recompiling the cohomology loops for each new `{DT,R}` pair.
-Building the dictionary with the runtime key type `typeof(sentinel)` preserves
-fast concrete hashing while keeping the outer methods generic.
-"""
-function _weight_counts(comps::Vector{IrrepLevi}, sentinel::WeightLatticeElem)
-  Base.@nospecialize sentinel
-
-  weight_type = typeof(sentinel)
-  weight_counts = Dict{weight_type,Int}()
-  for comp in comps
-    λ = p_dominant_weight(comp)
-    weight_counts[λ] = get(weight_counts, λ, 0) + 1
-  end
-  weight_counts
-end
-
-"""
     _cohomology_generic(comps, d, sentinel::WeightLatticeElem) -> Cohomology
 
 Latency-optimized inner loop for character-valued cohomology.
 
-The sentinel determines the runtime weight type for the per-call dictionary and
-the zero character used to initialise the cohomology groups, but the method
-itself is kept generic to avoid recompiling it once per ambient rank.
+The sentinel determines the zero character used to initialise the cohomology
+groups, but the method itself is kept generic to avoid recompiling it once per
+ambient rank. The summands `comps` of a bundle are distinct, so their weights
+need no counting.
 """
 function _cohomology_generic(
-  comps::Vector{IrrepLevi}, d::Int, sentinel::WeightLatticeElem
+  comps::Vector{Pair{IrrepLevi,Int}}, d::Int, sentinel::WeightLatticeElem
 )
   Base.@nospecialize sentinel
 
   DT = typeof(sentinel).parameters[1]
   entries = [WeylCharacter(DT) for _ in 0:d]
-  weight_counts = _weight_counts(comps, sentinel)
 
-  for (λ, mult) in weight_counts
-    result = borel_weil_bott(λ)
+  for (component, mult) in comps
+    result = borel_weil_bott(p_dominant_weight(component))
     result === nothing && continue
     (deg, μ) = result
     0 <= deg <= d || continue
-    χμ = WeylCharacter(μ)
-    for _ in 1:mult
-      add!(entries[deg + 1], χμ)
-    end
+    add!(entries[deg + 1], WeylCharacter(μ, mult))
   end
 
   Cohomology{eltype(entries)}(entries, d)
@@ -310,19 +284,20 @@ julia> degree(cohomology(line_bundle(X, 1); characters=true)[0])  # V(ω₁), di
 """
 function cohomology(E::CompletelyReducibleBundle; characters::Bool=false)
   d = dimension(E.variety)
-  comps = components(E)
+  comps = E.summands
+  single = length(comps) == 1 && last(only(comps)) == 1
   if characters
-    length(comps) == 1 && return _cohomology_single(d, p_dominant_weight(only(comps)))
+    single && return _cohomology_single(d, p_dominant_weight(first(only(comps))))
     sentinel = if isempty(comps)
       WeightLatticeElem(dynkin_type(marked_dynkin_type(variety(E))))
     else
-      p_dominant_weight(first(comps))
+      p_dominant_weight(first(first(comps)))
     end
     return _cohomology_generic(comps, d, sentinel)
   end
   isempty(comps) && return Cohomology{BigInt}(zeros(BigInt, d + 1), d)
-  length(comps) == 1 && return _dimensions_single(d, p_dominant_weight(only(comps)))
-  _dimensions_generic(comps, d, p_dominant_weight(first(comps)))
+  single && return _dimensions_single(d, p_dominant_weight(first(only(comps))))
+  _dimensions_generic(comps, d)
 end
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -357,22 +332,15 @@ function dimensions(H::Cohomology{<:WeylCharacter})
 end
 
 """
-    _dimensions_generic(comps, d, sentinel::WeightLatticeElem) -> Cohomology{BigInt}
+    _dimensions_generic(comps, d) -> Cohomology{BigInt}
 
-Latency-optimized inner loop for dimension-valued cohomology.
-
-This keeps the method generic across ambient ranks while still using a
-concrete dictionary key type determined at runtime from `sentinel`.
+Inner loop for dimension-valued cohomology, over the summands `comps` of a
+bundle. It is not specialized on the ambient rank.
 """
-function _dimensions_generic(
-  comps::Vector{IrrepLevi}, d::Int, sentinel::WeightLatticeElem
-)
-  Base.@nospecialize sentinel
-
+function _dimensions_generic(comps::Vector{Pair{IrrepLevi,Int}}, d::Int)
   entries = zeros(BigInt, d + 1)
-  weight_counts = _weight_counts(comps, sentinel)
-  for (λ, mult) in weight_counts
-    result = borel_weil_bott(λ)
+  for (component, mult) in comps
+    result = borel_weil_bott(p_dominant_weight(component))
     result === nothing && continue
     deg, μ = result
     if 0 <= deg <= d
@@ -501,20 +469,15 @@ Synonym for [`euler_characteristic(H)`](@ref).
 chi(H::Cohomology) = euler_characteristic(H)
 
 """
-    _euler_characteristic_generic(comps, sentinel::WeightLatticeElem) -> BigInt
+    _euler_characteristic_generic(comps) -> BigInt
 
-Latency-optimized Euler-characteristic loop that avoids recompiling once per
-ambient rank while still deduplicating equal weights before the BWB calls.
+Euler-characteristic loop over the summands `comps` of a bundle. It is not
+specialized on the ambient rank.
 """
-function _euler_characteristic_generic(
-  comps::Vector{IrrepLevi}, sentinel::WeightLatticeElem
-)::BigInt
-  Base.@nospecialize sentinel
-
-  weight_counts = _weight_counts(comps, sentinel)
+function _euler_characteristic_generic(comps::Vector{Pair{IrrepLevi,Int}})::BigInt
   result = BigInt(0)
-  for (λ, mult) in weight_counts
-    bwb = borel_weil_bott(λ)
+  for (component, mult) in comps
+    bwb = borel_weil_bott(p_dominant_weight(component))
     bwb === nothing && continue
     (deg, μ) = bwb
     result += (iseven(deg) ? 1 : -1) * mult * degree(μ)
@@ -552,10 +515,11 @@ julia> euler_characteristic(structure_sheaf(X))
 ```
 """
 function euler_characteristic(E::CompletelyReducibleBundle)
-  comps = components(E)
+  comps = E.summands
   isempty(comps) && return BigInt(0)
-  length(comps) == 1 && return _euler_characteristic_single(p_dominant_weight(only(comps)))
-  _euler_characteristic_generic(comps, p_dominant_weight(first(comps)))
+  length(comps) == 1 && last(only(comps)) == 1 &&
+    return _euler_characteristic_single(p_dominant_weight(first(only(comps))))
+  _euler_characteristic_generic(comps)
 end
 
 """

@@ -1,8 +1,12 @@
 # ═══════════════════════════════════════════════════════════════════════════════
 #  CacheConfig.jl — LRU cache configuration and public management API
 #
+#  The tensor products of Levi representations and their cohomology are cached
+#  by the variety they belong to (see `_VarietyCaches`), without a bound: they are
+#  released with the variety, or by clear_caches!.
+#
 #  All global caches in PartialFlagVarieties use LRU{K,V} from LRUCache.jl
-#  with memory-based eviction (by = Base.summarysize). This file provides:
+#  with memory-based eviction (entry sizes are estimated by _cache_bytes). This file provides:
 #
 #   - Preferences-based persistent configuration (read in __init__)
 #   - Runtime API: configure_caches!, clear_caches!, cache_info
@@ -21,8 +25,7 @@ Called from `__init__()`.
 
 Supported preferences (set via `Preferences.set_preferences!`):
 - `cache_budget_bytes::Int`: total cache budget in bytes
-- `tensor_product_cache_fraction::Float64`: fraction for tensor product cache
-- `bwb_pair_cache_fraction::Float64`: fraction for BWB pair cache
+- `bwb_pair_cache_fraction::Float64`: fraction for the Borel–Weil–Bott cache
 - `structural_cache_fraction::Float64`: fraction for structural caches
 """
 function _apply_cache_preferences!()
@@ -31,9 +34,6 @@ function _apply_cache_preferences!()
 
   configure_caches!(;
     budget=Int(budget),
-    tensor_frac=Float64(
-      @load_preference("tensor_product_cache_fraction", _DEFAULT_TENSOR_FRAC)
-    ),
     bwb_frac=Float64(@load_preference("bwb_pair_cache_fraction", _DEFAULT_BWB_FRAC)),
     structural_frac=Float64(
       @load_preference("structural_cache_fraction", _DEFAULT_STRUCTURAL_FRAC)
@@ -45,7 +45,6 @@ end
 
 """
     configure_caches!(; budget::Integer=_default_cache_budget(),
-                       tensor_frac::Real=0.70,
                        bwb_frac::Real=0.20,
                        structural_frac::Real=0.10)
 
@@ -61,24 +60,20 @@ fractions. The budget is in bytes; fractions should sum to ≤ 1.0.
 # Use 2 GiB total for caches
 configure_caches!(budget = 2 * 1024^3)
 
-# Use 500 MiB with more budget for tensor products
-configure_caches!(budget = 500 * 1024^2, tensor_frac = 0.80, bwb_frac = 0.15)
+# Use 500 MiB with more budget for Borel–Weil–Bott
+configure_caches!(budget = 500 * 1024^2, bwb_frac = 0.50)
 ```
 """
 function configure_caches!(;
   budget::Integer=_default_cache_budget(),
-  tensor_frac::Real=_DEFAULT_TENSOR_FRAC,
   bwb_frac::Real=_DEFAULT_BWB_FRAC,
   structural_frac::Real=_DEFAULT_STRUCTURAL_FRAC,
 )
   b = Int(budget)
-  tf = Float64(tensor_frac)
   bf = Float64(bwb_frac)
   sf = Float64(structural_frac)
 
-  resize!(_TENSOR_PRODUCT_CACHE; maxsize=_cache_maxsize(b, tf))
-  resize!(_BWB_PAIR_CACHE; maxsize=_cache_maxsize(b, bf * 0.8))
-  resize!(_BWB_WEIGHT_CACHE; maxsize=_cache_maxsize(b, bf * 0.2))
+  resize!(_BWB_WEIGHT_CACHE; maxsize=_cache_maxsize(b, bf))
   resize!(_marked_dynkin_cache; maxsize=_cache_maxsize(b, sf * 0.35))
   resize!(_tangent_reps_cache; maxsize=_cache_maxsize(b, sf * 0.25))
   resize!(_cotangent_reps_cache; maxsize=_cache_maxsize(b, sf * 0.25))
@@ -90,17 +85,20 @@ end
 """
     clear_caches!()
 
-Empty all PartialFlagVarieties and Semisimple.jl LRU caches.
-Resets hit/miss counters.
+Empty all PartialFlagVarieties and Semisimple.jl LRU caches, and release the
+caches of the varieties. Resets hit/miss counters.
 """
 function clear_caches!()
+  # The caches of a variety are replaced, not emptied: emptying a dictionary costs
+  # as much as its capacity, whatever it holds.
+  for (_, data) in _marked_dynkin_cache
+    data.caches = _new_variety_caches()
+  end
   empty!(_marked_dynkin_cache)
   empty!(_tangent_reps_cache)
   empty!(_cotangent_reps_cache)
   empty!(_COTANGENT_POWER_CACHE)
   empty!(_FILTERED_COTANGENT_POWER_CACHE)
-  empty!(_TENSOR_PRODUCT_CACHE)
-  empty!(_BWB_PAIR_CACHE)
   empty!(_BWB_WEIGHT_CACHE)
   Semisimple.clear_all_caches!()
   nothing
@@ -116,7 +114,7 @@ and max size for each cache.
 ```julia
 julia> info = cache_info();
 
-julia> info.tensor_product
+julia> info.bwb_weight
 CacheInfo(; hits=42, misses=10, currentsize=1234, maxsize=100000000)
 ```
 """
@@ -127,8 +125,6 @@ function cache_info()
     cotangent_reps=LRUCache.cache_info(_cotangent_reps_cache),
     cotangent_powers=LRUCache.cache_info(_COTANGENT_POWER_CACHE),
     filtered_cotangent_powers=LRUCache.cache_info(_FILTERED_COTANGENT_POWER_CACHE),
-    tensor_product=LRUCache.cache_info(_TENSOR_PRODUCT_CACHE),
-    bwb_pair=LRUCache.cache_info(_BWB_PAIR_CACHE),
     bwb_weight=LRUCache.cache_info(_BWB_WEIGHT_CACHE),
   )
 end

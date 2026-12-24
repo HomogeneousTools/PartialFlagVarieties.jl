@@ -45,15 +45,16 @@ abstract type Bundle end
 
 A completely reducible equivariant vector bundle on a partial flag variety.
 
-Stored as a list of irreducible Levi representations (with multiplicity
-encoded by repetition), together with the underlying [`PartialFlagVariety`](@ref).
+Stored as its distinct irreducible Levi representations with their
+multiplicities, together with the underlying [`PartialFlagVariety`](@ref).
 Equality compares the base variety and the multiset of irreducible summands,
 so the order of summands is ignored but multiplicities are retained.
 [`iszero`](@ref) holds exactly when that multiset is empty.
 
 # Fields
 - `variety::PartialFlagVariety`: the partial flag variety
-- `components::Vector{IrrepLevi}`: the irreducible summands
+- `summands::Vector{Pair{IrrepLevi,Int}}`: the distinct irreducible summands with
+  their multiplicities; [`components`](@ref) lists them with repetition
 
 # Examples
 ```jldoctest
@@ -69,7 +70,7 @@ julia> rank(T)
 """
 struct CompletelyReducibleBundle <: Bundle
   variety::PartialFlagVariety
-  components::Vector{IrrepLevi}
+  summands::Vector{Pair{IrrepLevi,Int}}
 
   function CompletelyReducibleBundle(
     variety::PartialFlagVariety,
@@ -92,23 +93,65 @@ struct CompletelyReducibleBundle <: Bundle
         ),
       )
     end
-    new(variety, components)
+    new(variety, _collect_summands(components))
   end
+
+  # Summands that are known to be distinct and valid, as the operations on
+  # bundles produce them.
+  global _bundle(variety::PartialFlagVariety, summands::Vector{Pair{IrrepLevi,Int}}) =
+    new(variety, summands)
 end
+
+# Collects summands with multiplicities and merges equal ones, keeping the
+# order of first occurrence.
+struct _SummandCollector
+  summands::Vector{Pair{IrrepLevi,Int}}
+  positions::Dict{IrrepLevi,Int}
+end
+_SummandCollector() = _SummandCollector(Pair{IrrepLevi,Int}[], Dict{IrrepLevi,Int}())
+
+function _add!(collector::_SummandCollector, component::IrrepLevi, multiplicity::Int)
+  summands = collector.summands
+  position = get!(collector.positions, component, length(summands) + 1)
+  if position > length(summands)
+    push!(summands, component => multiplicity)
+  else
+    summands[position] = component => summands[position].second + multiplicity
+  end
+  collector
+end
+
+function _add!(collector::_SummandCollector, summands::Vector{Pair{IrrepLevi,Int}})
+  for (component, multiplicity) in summands
+    _add!(collector, component, multiplicity)
+  end
+  collector
+end
+
+function _collect_summands(components::Vector{IrrepLevi})
+  length(components) == 1 && return Pair{IrrepLevi,Int}[only(components) => 1]
+  collector = _SummandCollector()
+  for component in components
+    _add!(collector, component, 1)
+  end
+  collector.summands
+end
+
+_cache_bytes(E::CompletelyReducibleBundle) = _cache_bytes(E.summands)
 
 # A direct sum is unordered, so equality compares the summands as a multiset.
 # The ordered comparison is tried first: bundles built the same way agree
 # summand by summand, and that is the common case.
 function Base.:(==)(E::CompletelyReducibleBundle, F::CompletelyReducibleBundle)
   E.variety == F.variety || return false
-  E.components == F.components && return true
-  length(E.components) == length(F.components) && _to_counts(E) == _to_counts(F)
+  E.summands == F.summands && return true
+  length(E.summands) == length(F.summands) && _to_counts(E) == _to_counts(F)
 end
 
 # Summing the summand hashes is commutative and keeps multiplicities, so equal
 # bundles hash equally whatever order they were built in.
 Base.hash(E::CompletelyReducibleBundle, h::UInt) =
-  hash(sum(hash, E.components; init=zero(UInt)), hash(E.variety, h))
+  hash(sum(hash, E.summands; init=zero(UInt)), hash(E.variety, h))
 
 """
     CompletelyReducibleBundle(X::PartialFlagVariety, λ::WeightLatticeElem) -> CompletelyReducibleBundle
@@ -250,16 +293,18 @@ variety(E::CompletelyReducibleBundle) = E.variety
 """
     components(E::CompletelyReducibleBundle) -> Vector{<:IrrepLevi}
 
-Return the irreducible summands.
+Return the irreducible summands, each repeated according to its multiplicity.
 """
-components(E::CompletelyReducibleBundle) = E.components
+components(E::CompletelyReducibleBundle) = IrrepLevi[
+  component for (component, multiplicity) in E.summands for _ in 1:multiplicity
+]
 
 """
     n_components(E::CompletelyReducibleBundle) -> Int
 
 Return the number of irreducible summands.
 """
-n_components(E::CompletelyReducibleBundle) = length(E.components)
+n_components(E::CompletelyReducibleBundle) = sum(last, E.summands; init=0)
 
 """
     rank(E::CompletelyReducibleBundle) -> Int
@@ -277,7 +322,7 @@ julia> rank(structure_sheaf(X))
 ```
 """
 function rank(E::CompletelyReducibleBundle)
-  sum(degree(component) for component in E.components; init=0)
+  sum(multiplicity * degree(component) for (component, multiplicity) in E.summands; init=0)
 end
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -654,13 +699,13 @@ end
 const _tangent_reps_cache = let b = _default_cache_budget()
   LRU{MarkedDynkinType,Vector{IrrepLevi}}(;
     maxsize=_cache_maxsize(b, _DEFAULT_STRUCTURAL_FRAC * 0.3),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 const _cotangent_reps_cache = let b = _default_cache_budget()
   LRU{MarkedDynkinType,Vector{IrrepLevi}}(;
     maxsize=_cache_maxsize(b, _DEFAULT_STRUCTURAL_FRAC * 0.3),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 
@@ -879,8 +924,11 @@ true
 ```
 """
 function dual(E::CompletelyReducibleBundle)
-  CompletelyReducibleBundle(
-    variety(E), IrrepLevi[dual(component) for component in E.components]
+  _bundle(
+    variety(E),
+    Pair{IrrepLevi,Int}[
+      dual(component) => multiplicity for (component, multiplicity) in E.summands
+    ],
   )
 end
 
@@ -914,26 +962,17 @@ function tensor_product(E::CompletelyReducibleBundle, F::CompletelyReducibleBund
     ),
   )
 
-  # Deduplicate components to avoid redundant tensor product calls.
-  # E.g., O(1)⁶ has 6 identical components → compute ⊗ once, replicate.
-  result = IrrepLevi[]
-  for (a, mult_a) in _to_counts(E), (b, mult_b) in _to_counts(F)
-    product_terms = tensor_product(a, b)
-    for _ in 1:(mult_a * mult_b)
-      append!(result, product_terms)
+  collector = _SummandCollector()
+  for (a, multiplicity_a) in E.summands, (b, multiplicity_b) in F.summands
+    for (c, multiplicity_c) in _tensor_product_terms(a, b)
+      _add!(collector, c, multiplicity_a * multiplicity_b * multiplicity_c)
     end
   end
-  CompletelyReducibleBundle(X, result)
+  _bundle(X, collector.summands)
 end
 
 """Multiplicity dict of the irreducible summands of `E`."""
-function _to_counts(E::CompletelyReducibleBundle)
-  counts = Dict{IrrepLevi,Int}()
-  for component in E.components
-    counts[component] = get(counts, component, 0) + 1
-  end
-  counts
-end
+_to_counts(E::CompletelyReducibleBundle) = Dict{IrrepLevi,Int}(E.summands)
 
 """
     exterior_power(E::CompletelyReducibleBundle, k::Int) -> CompletelyReducibleBundle
@@ -972,132 +1011,88 @@ function exterior_power(E::CompletelyReducibleBundle, k::Integer)
   # Perfect pairing shortcut: ∧^k E ≅ det(E) ⊗ ∧^{r-k} E∨ when k > r/2
   2k > r && return tensor_product(det(E), exterior_power(dual(E), r - k))
 
-  # A group of m copies of an irreducible of rank r absorbs at most m⋅r.
-  _power_of_direct_sum(
-    exterior_power, E, k; capacity=(c, m) -> Int(degree(c)) * m
-  )
+  _bundle(E.variety, last(_powers_of_direct_sum(exterior_power, E, k)))
 end
 
 """
-Shared worker for the exterior and symmetric powers of a direct sum: group
-equal summands, distribute `k` among the groups, and expand the power of
-each ``V^{\\oplus m}`` as
+The powers ``P^0, \\ldots, P^k`` of a direct sum for ``P = \\wedge`` or
+``\\mathrm{Sym}``, as lists of summands. One pass over the summands gives all of
+them, by
 
 ```math
-P^{g}(V^{\\oplus m}) = \\bigoplus_{|α| = g} P^{α_1}(V) \\otimes \\cdots \\otimes P^{α_m}(V)
+P^j(\\mathcal{A} \\oplus \\mathcal{B}) = \\bigoplus_{i} P^{j-i}(\\mathcal{A}) \\otimes P^i(\\mathcal{B}).
 ```
-
-for ``P = \\wedge`` or ``\\mathrm{Sym}``, iterating one weakly decreasing
-representative per permutation orbit of ``α``, weighted by the multinomial
-coefficient counting its permutations.  `capacity(component, mult)` bounds
-the exponent a group can absorb (the total rank for exterior powers).
 """
-function _power_of_direct_sum(
-  power, E::CompletelyReducibleBundle, k::Int; capacity=(c, m) -> typemax(Int)
+function _powers_of_direct_sum(power, E::CompletelyReducibleBundle, k::Int)
+  result = [Pair{IrrepLevi,Int}[] for _ in 0:k]
+  result[1] = structure_sheaf(E.variety).summands
+  for (component, multiplicity) in E.summands
+    result = _convolve_powers(
+      result, _powers_of_multiple(power, component, multiplicity, k)
+    )
+  end
+  result
+end
+
+# The powers of 𝒜 ⊕ ℬ from those of 𝒜 and of ℬ, in every degree.
+function _convolve_powers(
+  a::Vector{Vector{Pair{IrrepLevi,Int}}}, b::Vector{Vector{Pair{IrrepLevi,Int}}}
 )
-  counts = _to_counts(E)
-  unique_comps = collect(keys(counts))
-  mults = [counts[component] for component in unique_comps]
-  n_groups = length(unique_comps)
-  capacities = [capacity(unique_comps[g], mults[g]) for g in 1:n_groups]
-
-  result = IrrepLevi[]
-
-  # Outer multiexponents: how much of k is allocated to each group.
-  for group_alloc in multiexponents(n_groups, k)
-    any(group_alloc[g] > capacities[g] for g in 1:n_groups) && continue
-
-    group_results = Vector{Vector{Pair{Vector{IrrepLevi},Int}}}()
-    skip = false
-    for g in 1:n_groups
-      component = unique_comps[g]
-      group_terms = Pair{Vector{IrrepLevi},Int}[]
-      for α in multiexponents(mults[g], group_alloc[g])
-        # One canonical (weakly decreasing) representative per orbit.
-        issorted(α; rev=true) || continue
-        factors = [power(component, a) for a in α]
-        any(isempty, factors) && continue
-        term = reduce(factors) do acc, factor
-          IrrepLevi[t for x in acc for y in factor for t in tensor_product(x, y)]
-        end
-        push!(group_terms, term => _multinomial_coeff(α))
+  map(0:(length(a) - 1)) do j
+    collector = _SummandCollector()
+    for i in 0:j, (x, multiplicity_x) in a[j - i + 1], (y, multiplicity_y) in b[i + 1]
+      for (z, multiplicity_z) in _tensor_product_terms(x, y)
+        _add!(collector, z, multiplicity_x * multiplicity_y * multiplicity_z)
       end
-      if isempty(group_terms)
-        skip = true
-        break
-      end
-      push!(group_results, group_terms)
     end
-    skip && continue
-
-    # Combine across groups via tensor product.
-    _combine_group_results!(result, group_results)
+    collector.summands
   end
+end
 
-  CompletelyReducibleBundle(E.variety, result)
+# The powers 0, …, k of the direct sum of `multiplicity` copies of one
+# irreducible summand.
+function _powers_of_multiple(power, component::IrrepLevi, multiplicity::Int, k::Int)
+  if degree(component) == 1
+    # The powers of ℒ^{⊕m} are multiples of the powers of the line bundle ℒ.
+    return map(0:k) do j
+      count =
+        if power === exterior_power
+          binomial(multiplicity, j)
+        else
+          binomial(multiplicity + j - 1, j)
+        end
+      if count == 0
+        Pair{IrrepLevi,Int}[]
+      else
+        Pair{IrrepLevi,Int}[only(symmetric_power(component, j)) => count]
+      end
+    end
+  end
+  single = [_collect_summands(power(component, j)) for j in 0:k]
+  powers = single
+  for _ in 2:multiplicity
+    powers = _convolve_powers(powers, single)
+  end
+  powers
 end
 
 """
-Compute the multinomial coefficient for a multiexponent α:
-the number of distinct permutations = n! / (c₁! c₂! ⋯ cₖ!)
-where cᵢ counts occurrences of each distinct value.
+All exterior powers ``\\wedge^0 \\mathcal{E}, \\ldots, \\wedge^r \\mathcal{E}``
+for ``r`` the rank: the lower half in one pass, and the upper half from
+``\\wedge^j \\mathcal{E} = \\det \\mathcal{E} \\otimes (\\wedge^{r-j} \\mathcal{E})^\\vee``.
 """
-function _multinomial_coeff(α)
-  n = length(α)
-  # α is sorted (callers ensure issorted(α; rev=true)); count run-lengths
-  result = factorial(big(n))
-  i = 1
-  @inbounds while i <= n
-    j = i
-    while j < n && α[j + 1] == α[i]
-      j += 1
-    end
-    c = j - i + 1
-    if c > 1
-      result = div(result, factorial(big(c)))
-    end
-    i = j + 1
+function _exterior_powers(E::CompletelyReducibleBundle)
+  X = variety(E)
+  r = rank(E)
+  half = r ÷ 2
+  powers = CompletelyReducibleBundle[
+    _bundle(X, summands) for summands in _powers_of_direct_sum(exterior_power, E, half)
+  ]
+  determinant = det(E)
+  for j in (half + 1):r
+    push!(powers, tensor_product(determinant, dual(powers[r - j + 1])))
   end
-  Int(result)
-end
-
-"""
-Combine group results across groups via tensor product, expanding multiplicities.
-Each group contributes a list of (IrrepLevi[], multiplicity) pairs.
-"""
-function _combine_group_results!(result::Vector{IrrepLevi}, group_results)
-  if length(group_results) == 1
-    for (comps, mult) in group_results[1]
-      for _ in 1:mult
-        append!(result, comps)
-      end
-    end
-    return nothing
-  end
-
-  # Iteratively combine groups
-  current_combined = group_results[1]
-  for g in 2:length(group_results)
-    next_combined = Pair{Vector{IrrepLevi},Int}[]
-    for (comps_a, mult_a) in current_combined
-      for (comps_b, mult_b) in group_results[g]
-        combined = IrrepLevi[]
-        for a in comps_a
-          for b in comps_b
-            append!(combined, tensor_product(a, b))
-          end
-        end
-        push!(next_combined, combined => mult_a * mult_b)
-      end
-    end
-    current_combined = next_combined
-  end
-
-  for (comps, mult) in current_combined
-    for _ in 1:mult
-      append!(result, comps)
-    end
-  end
+  powers
 end
 
 """
@@ -1128,7 +1123,7 @@ function symmetric_power(E::CompletelyReducibleBundle, k::Integer)
   k < 0 && return zero_bundle(E.variety)
   k == 0 && return structure_sheaf(E.variety)
   k == 1 && return E
-  _power_of_direct_sum(symmetric_power, E, k)
+  _bundle(E.variety, last(_powers_of_direct_sum(symmetric_power, E, k)))
 end
 
 """
@@ -1170,9 +1165,9 @@ function det(E::CompletelyReducibleBundle)
   mdt = marked_dynkin_type(X)
   triv_ss = _trivial_semisimple_weight(X)
   λ = WeightLatticeElem(dynkin_type(X))
-  for component in components(E)
+  for (component, multiplicity) in E.summands
     fiber_rank = degree(component)
-    det_rep = IrrepLevi(mdt, fiber_rank .* component.central, triv_ss)
+    det_rep = IrrepLevi(mdt, (multiplicity * fiber_rank) .* component.central, triv_ss)
     λ += p_dominant_weight(det_rep)
   end
   CompletelyReducibleBundle(X, λ)
@@ -1194,7 +1189,7 @@ function direct_sum(E::CompletelyReducibleBundle, F::CompletelyReducibleBundle)
       "direct_sum requires bundles on the same partial flag variety type."
     ),
   )
-  CompletelyReducibleBundle(X, vcat(E.components, F.components))
+  _bundle(X, _add!(_add!(_SummandCollector(), E.summands), F.summands).summands)
 end
 
 Base.:+(E::CompletelyReducibleBundle, F::CompletelyReducibleBundle) = direct_sum(E, F)
@@ -1232,7 +1227,7 @@ function is_summand(
   multiplicities = _to_counts(F)
   all(
     multiplicity <= get(multiplicities, component, 0) for
-    (component, multiplicity) in _to_counts(E)
+    (component, multiplicity) in E.summands
   )
 end
 
@@ -1269,12 +1264,7 @@ function twist(E::CompletelyReducibleBundle, i::Integer, k::Integer=1)
   λ = k * ω
   twist_rep = IrrepLevi(mdt, λ)
 
-  CompletelyReducibleBundle(
-    E.variety,
-    IrrepLevi[
-      t for component in E.components for t in tensor_product(component, twist_rep)
-    ],
-  )
+  tensor_product(E, _bundle(E.variety, Pair{IrrepLevi,Int}[twist_rep => 1]))
 end
 
 """
@@ -1299,7 +1289,12 @@ Returns the zero bundle when `n == 0` and throws for `n < 0`.
 function Base.:*(n::Integer, E::CompletelyReducibleBundle)
   n < 0 && throw(ArgumentError("Cannot multiply a bundle by a negative integer ($n)"))
   n == 0 && return zero_bundle(E.variety)
-  CompletelyReducibleBundle(E.variety, repeat(E.components, n))
+  _bundle(
+    E.variety,
+    Pair{IrrepLevi,Int}[
+      component => n * multiplicity for (component, multiplicity) in E.summands
+    ],
+  )
 end
 Base.:*(E::CompletelyReducibleBundle, n::Integer) = n * E
 
@@ -1319,17 +1314,18 @@ Every summand carries a genuine representation, since the constructor rejects a
 non-dominant Levi weight, so having no summands and having no fibres are the
 same thing.
 """
-Base.iszero(E::CompletelyReducibleBundle) = isempty(E.components)
+Base.iszero(E::CompletelyReducibleBundle) = isempty(E.summands)
 
 # ─── Display ─────────────────────────────────────────────────────────────────
 
 function Base.show(io::IO, E::CompletelyReducibleBundle)
-  if isempty(E.components)
+  summands = components(E)
+  if isempty(summands)
     print(io, "0")
-  elseif length(E.components) == 1
-    print(io, "E", E.components[1])
+  elseif length(summands) == 1
+    print(io, "E", summands[1])
   else
-    parts = ["E" * sprint(show, component) for component in E.components]
+    parts = ["E" * sprint(show, component) for component in summands]
     print(io, join(parts, " ⊕ "))
   end
 end
