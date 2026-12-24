@@ -188,20 +188,20 @@ function is_strong_exceptional_sequence(Es::Vector{<:CompletelyReducibleBundle})
 end
 
 """
-    is_full_length_exceptional_sequence(Es::AbstractVector{<:Bundle},
-                                        X::Union{PartialFlagVariety,ZeroLocus}) -> Union{Bool,Missing}
+    is_full_length_exceptional_sequence(Es::AbstractVector{<:Bundle}) -> Union{Bool,Missing}
 
-Check whether `Es` is an exceptional sequence on `X` that has the length of a
-full one: the topological Euler characteristic ``\\chi(X)``. For
-``\\mathrm{G}/\\mathrm{P}`` this is the number of Schubert cells, the rank of the
-Grothendieck group.
+Check whether `Es` is an exceptional sequence that has the length of a full
+one: the topological Euler characteristic ``\\chi(X)`` of the variety ``X`` on
+which the bundles live. For ``\\mathrm{G}/\\mathrm{P}`` this is the number of
+Schubert cells, the rank of the Grothendieck group.
 
 A full exceptional sequence has this length, but the test does not certify
 fullness in the derived category.
 
 Return `false` if the length differs. Otherwise return the result of
 [`is_exceptional_sequence`](@ref), which is `missing` if exceptionality is
-undecided.
+undecided. The bundles must live on the same variety. The sequence must not be
+empty, since an empty sequence does not determine its variety.
 
 # Examples
 ```jldoctest
@@ -211,16 +211,23 @@ julia> X = projective_space(3);
 
 julia> Es = [line_bundle(X, k) for k in 0:3];
 
-julia> is_full_length_exceptional_sequence(Es, X)
+julia> is_full_length_exceptional_sequence(Es)
 true
 ```
 """
-function is_full_length_exceptional_sequence(
-  Es::AbstractVector{<:Bundle},
-  X::Union{PartialFlagVariety,ZeroLocus},
-)
-  length(Es) == euler_characteristic(X) || return false
+function is_full_length_exceptional_sequence(Es::AbstractVector{<:Bundle})
+  isempty(Es) &&
+    throw(ArgumentError("An empty sequence does not determine its variety."))
+  length(Es) == euler_characteristic(_common_variety(Es)) || return false
   return is_exceptional_sequence(Es)
+end
+
+# The variety on which all bundles of a nonempty sequence live.
+function _common_variety(Es::AbstractVector{<:Bundle})
+  X = variety(first(Es))
+  all(E -> variety(E) == X, Es) ||
+    throw(ArgumentError("An exceptional sequence requires bundles on the same variety."))
+  return X
 end
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -350,7 +357,7 @@ julia> Es = kapranov_collection(X);
 julia> length(Es)
 6
 
-julia> is_full_length_exceptional_sequence(Es, X)
+julia> is_full_length_exceptional_sequence(Es)
 true
 ```
 """
@@ -655,11 +662,7 @@ function is_strong_exceptional_pair(
 end
 
 function _exceptional_sequence_status(Es::AbstractVector{<:Bundle})
-  if !isempty(Es)
-    X = variety(first(Es))
-    all(E -> variety(E) == X, Es) ||
-      throw(ArgumentError("An exceptional sequence requires bundles on the same variety."))
-  end
+  isempty(Es) || _common_variety(Es)
   # The key includes each bundle and its variety. Copy the vector so
   # reordering the caller's collection cannot mutate a stored cache key.
   key = collect(Bundle, Es)
