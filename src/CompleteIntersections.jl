@@ -4,7 +4,7 @@
 
 function _hypersurface_degrees(Z::ZeroLocus)
   m = only(marked_nodes(ambient_variety(Z)))
-  return (coefficients(p_dominant_weight(c))[m] for c in components(defining_bundle(Z)))
+  return (p_dominant_weight(c)[m] for c in components(defining_bundle(Z)))
 end
 
 function _is_projective_complete_intersection(Z::ZeroLocus)

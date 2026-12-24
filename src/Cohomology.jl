@@ -124,7 +124,7 @@ julia> borel_weil_bott(λ, (2,))    # already dominant for the second node alone
 function borel_weil_bott(λ::WeightLatticeElem, nodes)
   ρ = weyl_vector(λ.type)
   μ_dom, d = conjugate_dominant_weight_with_length(λ + ρ, nodes)
-  any(s -> iszero(coefficients(μ_dom)[s]), nodes) ? nothing : (d, μ_dom - ρ)
+  any(s -> iszero(μ_dom[s]), nodes) ? nothing : (d, μ_dom - ρ)
 end
 
 # ═══════════════════════════════════════════════════════════════════════════════

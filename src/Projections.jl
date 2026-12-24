@@ -94,12 +94,13 @@ function _fibre_buckets(rep::IrrepLevi, kept)
   Cinv = cartan_matrix_inverse(levi_type(mdt))
   λ = coefficients(p_dominant_weight(rep))
   ss = semisimple_part(rep)
+  ss_vec = coefficients(ss)
   ord = levi_permutation(mdt)
   contracted = Tuple(k for k in eachindex(ord) if !(ord[k] in kept))
 
   buckets = Dict{Vector{Int},Vector{Pair{Vector{Int},BigInt}}}()
   for (ν, mult) in freudenthal_formula(ss)
-    d = Int.(Cinv * (coefficients(ss) - ν))
+    d = Int.(Cinv * (ss_vec - ν))
     w = Int[λ[i] - sum(d[k] * C[i, ord[k]] for k in eachindex(ord)) for i in eachindex(λ)]
     key = Int[d[k] for k in contracted]
     push!(get!(() -> Pair{Vector{Int},BigInt}[], buckets, key), w => mult)
