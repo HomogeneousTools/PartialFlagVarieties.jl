@@ -3877,6 +3877,16 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test_throws OverflowError typemax(Int) * (2 * structure_sheaf(P))
   end
 
+  @testset "A direct sum lists equal summands together" begin
+    P = projective_space(3)
+    O0, O1 = structure_sheaf(P), line_bundle(P, 1)
+    @test sprint(show, O0 + O1) == "E(0) ⊕ E(ω1)"
+    # Equal summands are stored once, at the place of the first.
+    @test sprint(show, O0 + O1 + O0) == "E(0) ⊕ E(0) ⊕ E(ω1)"
+    @test components(O0 + O1 + O0) == components(2 * O0 + O1)
+    @test sprint(show, zero_bundle(P)) == "0"
+  end
+
   @testset "CompletelyReducibleBundle: equality ignores the order of summands" begin
     # A direct sum is unordered, so E(ω1) ⊕ E(ω2) and E(ω2) ⊕ E(ω1) are equal,
     # and must hash equally.  The graded pieces of a pullback rely on this:
