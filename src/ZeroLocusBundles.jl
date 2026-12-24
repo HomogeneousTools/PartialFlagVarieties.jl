@@ -16,7 +16,9 @@ export is_restriction_surjective, is_locally_complete
 struct _AmbientBundlePresentation
   terms::Dict{Int,Vector{_AmbientBundle}}
 
-  function _AmbientBundlePresentation(terms::Dict{Int,Vector{_AmbientBundle}})
+  function _AmbientBundlePresentation(
+    terms::AbstractDict{Int,<:AbstractVector{<:_AmbientBundle}}
+  )
     cleaned = Dict{Int,Vector{_AmbientBundle}}()
     for (degree, summands) in terms
       kept = _AmbientBundle[summand for summand in summands if rank(summand) != 0]
@@ -26,11 +28,14 @@ struct _AmbientBundlePresentation
   end
 end
 
+# Wrap one ambient bundle as a one-term presentation in the requested degree.
 _AmbientBundlePresentation(degree::Int, bundle::_AmbientBundle) =
   _AmbientBundlePresentation(
     Dict{Int,Vector{_AmbientBundle}}(degree => _AmbientBundle[bundle])
   )
 
+# Compare summand multisets; their order within one presentation degree carries
+# no mathematical information.
 function _same_summands(left::Vector{_AmbientBundle}, right::Vector{_AmbientBundle})
   length(left) == length(right) || return false
   unmatched = trues(length(right))
@@ -100,6 +105,7 @@ variety(F::ZeroLocusBundle) = F.locus
 """Return the ambient partial flag variety of the base of `F`."""
 ambient_variety(F::ZeroLocusBundle) = ambient_variety(variety(F))
 
+# Guard binary bundle operations against mixing different zero loci.
 function _check_same_locus(F::ZeroLocusBundle, G::ZeroLocusBundle, operation::String)
   variety(F) == variety(G) || throw(
     ArgumentError("$operation requires bundles on the same zero locus.")
@@ -188,6 +194,8 @@ function _lift_bundle_to_product(
   ZeroLocusBundle(product_locus, _AmbientBundlePresentation(terms))
 end
 
+# Lift two presentations to their common product zero locus, placing the right
+# presentation after the left ambient Dynkin block.
 function _lift_external_factors(F::ZeroLocusBundle, G::ZeroLocusBundle)
   product_locus = product(variety(F), variety(G))
   right_offset = rank(dynkin_type(ambient_variety(F)))
@@ -472,8 +480,11 @@ presentation is the normal sequence
 ``0 \\to \\mathrm{T}_Z \\to \\mathrm{T}_X|_Z \\to \\mathcal{E}|_Z \\to 0``.
 """
 function tangent_bundle(Z::ZeroLocus)
+  ambient_tangent = filtered_tangent_bundle(ambient_variety(Z))
+  n_filtration_steps(ambient_tangent) == 1 &&
+    (ambient_tangent = total_bundle(ambient_tangent))
   terms = Dict{Int,Vector{_AmbientBundle}}(
-    0 => _AmbientBundle[filtered_tangent_bundle(ambient_variety(Z))],
+    0 => _AmbientBundle[ambient_tangent],
     1 => _AmbientBundle[defining_bundle(Z)],
   )
   ZeroLocusBundle(Z, _AmbientBundlePresentation(terms))
@@ -533,6 +544,8 @@ end
 #  Additive invariants and cohomology
 # ═══════════════════════════════════════════════════════════════════════════════
 
+# Evaluate the Euler characteristic of an ambient bundle after restriction;
+# a filtration contributes the sum of its graded pieces.
 _euler_characteristic_on_restriction(Z::ZeroLocus, F::CompletelyReducibleBundle) =
   _euler_characteristic_from_counts(Z, _to_counts(F))
 
@@ -561,6 +574,7 @@ end
 
 chi(F::ZeroLocusBundle) = euler_characteristic(F)
 
+# Dispatch an ambient summand to the appropriate restriction LES backend.
 function _restriction_cohomology(
   Z::ZeroLocus, F::CompletelyReducibleBundle, var_counter::Ref{Int}
 )
@@ -573,6 +587,8 @@ function _restriction_cohomology(
   _restrict_to_zero_locus_les(Z, F, var_counter)
 end
 
+# Add the restriction cohomologies of all ambient summands in one presentation
+# degree; the presentation overload supplies an empty degree when necessary.
 function _presentation_term_cohomology(
   Z::ZeroLocus, summands::Vector{_AmbientBundle}, var_counter::Ref{Int}
 )
@@ -646,6 +662,13 @@ cohomology is given by the row of polyvector degree one in
 Entries are exact integers where exactness and the available geometric
 constraints determine them, and symbolic affine expressions otherwise.
 
+When the zero locus splits as a product and the presentation is
+structurally a direct sum of external tensor products, this method first tries
+the Künneth formula. Recognition uses the current locus and presentation, not
+the constructors that produced them. If no unambiguous factorization is found,
+or factor cohomology remains symbolic, computation falls back to the generic
+long-exact-sequence backend.
+
 Character-valued cohomology is not defined: a section cutting out a zero locus
 is generally not invariant under the ambient group.
 """
@@ -660,10 +683,13 @@ function cohomology(F::ZeroLocusBundle)
     all(is_determined, tangent_row) && return Cohomology{AffineExpr}(tangent_row, d)
   end
 
-  var_counter = Ref(0)
+  # Even a single restricted bundle, such as O_Z, can split as an external product.
+  kunneth_cohomology = _kunneth_cohomology(F)
+  kunneth_cohomology === nothing || return kunneth_cohomology
 
   # A degree-zero presentation is just a direct sum of restricted ambient
   # bundles, so no presentation LES or extra constraints are needed.
+  var_counter = Ref(0)
   if length(F.presentation.terms) == 1 && haskey(F.presentation.terms, 0)
     entries = _presentation_term_cohomology(Z, F.presentation.terms[0], var_counter)
     _renumber_variables!(entries)
