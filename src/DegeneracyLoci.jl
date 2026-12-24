@@ -163,7 +163,7 @@ function is_strongly_fano(Z::DegeneracyLocus)
   G = ambient_variety(R)
   L = tensor_product(anticanonical_bundle(G), dual(det(defining_bundle(R))))
   images = pushforward(G, L)
-  rank(images[0]) == 1 && is_ample_line_bundle(_relative_total(images[0]))
+  rank(images[0]) == 1 && is_ample(_relative_total(images[0]))
 end
 
 # ─── Geometry certificates ───────────────────────────────────────────────
@@ -219,7 +219,7 @@ function _relative_ample_certificate(L::RelativeGrassmannianBundle)
   rank(L) == 1 || return false
   G = variety(L)
   if G.k == rank(G.bundle)
-    return is_ample_line_bundle(_relative_total(pushforward(G, L)[0]))
+    return is_ample(_relative_total(pushforward(G, L)[0]))
   end
   R = _relative_total(L.representation)
   c = coefficients(p_dominant_weight(only(components(R))))

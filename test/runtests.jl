@@ -5221,7 +5221,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test determinant(A) == det(A) == A
     @test cohomology(Z, H)[0] == 5
     @test cohomology(zero_bundle(Z)).entries == zeros(Int, 5)
-    @test hodge_numbers(Z) == [Int(p == q) for p in 0:4, q in 0:4]
+    @test parent(hodge_numbers(Z)) == [Int(p == q) for p in 0:4, q in 0:4]
 
     # Computing a Koszul cache must not change equality or dictionary lookup.
     @test Dict(Z => :P4)[zero_locus(O(G, 1))] == :P4

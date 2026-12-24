@@ -198,7 +198,10 @@ function cohomology(F::RelativeZeroLocusBundle)
 end
 cohomology(Z::RelativeZeroLocus, F::RelativeGrassmannianBundle) = cohomology(restrict(Z, F))
 
-"""Hodge numbers of a smooth relative zero locus, possibly symbolic."""
+"""
+Hodge numbers of a smooth relative zero locus, possibly symbolic, indexed from
+zero as for a `ZeroLocus`.
+"""
 function hodge_numbers(Z::RelativeZeroLocus)
   d = dimension(Z)
   M = [AffineExpr(0) for _ in 0:d, _ in 0:d]
@@ -214,8 +217,7 @@ function hodge_numbers(Z::RelativeZeroLocus)
   for p in (d ÷ 2 + 1):d, q in 0:d
     M[p + 1, q + 1] = M[d - p + 1, d - q + 1]
   end
-  _renumber_variables!(M)
-  M
+  OffsetMatrix(_renumber_variables!(M), -1, -1)
 end
 
 """
