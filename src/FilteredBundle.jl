@@ -124,10 +124,43 @@ julia> is_ample(FilteredBundle(P, [structure_sheaf(P), line_bundle(P, 2)]))
 missing
 ```
 """
-function is_ample(F::FilteredBundle)
+is_ample(F::FilteredBundle) = _decided_by_graded_pieces(is_ample, F)
+
+"""
+    is_globally_generated(F::FilteredBundle) -> Union{Bool,Missing}
+
+Whether `F` is globally generated, as far as its graded pieces decide. Zero
+pieces are ignored.
+
+Return `true` if every graded piece is globally generated: such a piece has no
+higher cohomology by Borel–Weil–Bott, so the sections of each successive
+quotient lift. Return `false` if the top piece is not globally generated,
+because it is a quotient of `F`. Return `missing` otherwise: global generation
+then depends on the extension maps, which `FilteredBundle` does not record.
+
+# Examples
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> P = projective_space(1);
+
+julia> is_globally_generated(FilteredBundle(P, [structure_sheaf(P), line_bundle(P, 1)]))
+true
+
+julia> is_globally_generated(FilteredBundle(P, [line_bundle(P, -1), line_bundle(P, 1)]))
+missing
+```
+"""
+is_globally_generated(F::FilteredBundle) =
+  _decided_by_graded_pieces(is_globally_generated, F)
+
+# For a property that passes to quotients and to extensions of the nonzero
+# graded pieces: it holds if every piece has it and fails if the top piece,
+# a quotient of `F`, lacks it.
+function _decided_by_graded_pieces(property, F::FilteredBundle)
   pieces = filter(!iszero, graded_pieces(F))
-  all(is_ample, pieces) && return true
-  return is_ample(last(pieces)) ? missing : false
+  all(property, pieces) && return true
+  return property(last(pieces)) ? missing : false
 end
 
 """

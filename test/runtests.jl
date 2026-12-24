@@ -736,6 +736,20 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test_throws ArgumentError zero_locus(U; check_global_generation=true)
     @test defining_bundle(zero_locus(U)) == U
     @test defining_bundle(zero_locus(U; check_global_generation=false)) == U
+
+    # A filtered bundle is decided by its graded pieces where possible.
+    P = projective_space(1)
+    O0, O1, Om1 = structure_sheaf(P), line_bundle(P, 1), line_bundle(P, -1)
+    @test is_globally_generated(FilteredBundle(P, [O0, O1])) === true
+    @test is_globally_generated(FilteredBundle(P, [O1, Om1])) === false
+    @test is_globally_generated(FilteredBundle(P, CompletelyReducibleBundle[])) === true
+    # The pieces O(-1), O(1) carry the Euler sequence, with middle term O²,
+    # and the split extension, which is not globally generated.
+    @test is_globally_generated(FilteredBundle(P, [Om1, O1])) === missing
+    # A tangent bundle is globally generated. On SGr(2, 6) its bottom piece is
+    # not, so there the pieces cannot tell.
+    @test is_globally_generated(filtered_tangent_bundle(X)) === true
+    @test is_globally_generated(filtered_tangent_bundle(SGr(2, 6))) === missing
   end
 
   @testset "det(tangent_bundle) == anticanonical_bundle" begin

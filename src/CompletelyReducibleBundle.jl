@@ -591,7 +591,8 @@ The zero bundle is globally generated.
 
 This criterion applies to completely reducible bundles. Applying it to the
 associated graded of a filtered bundle does not in general decide global
-generation of the extension.
+generation of the extension, so the method for a [`FilteredBundle`](@ref)
+can return `missing`.
 
 # Examples
 ```jldoctest

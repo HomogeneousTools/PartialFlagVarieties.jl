@@ -92,6 +92,11 @@ is_ample
 ampleness_index
 ```
 
+A completely reducible bundle is globally generated if every irreducible
+summand has a dominant ambient highest weight. A filtered bundle is globally
+generated if all its graded pieces are, and not globally generated if its top
+piece is not. Otherwise `is_globally_generated` returns `missing`.
+
 For a completely reducible bundle, `is_ample` checks that every irreducible
 summand has strictly positive highest-weight coordinates at all marked Dynkin
 nodes.
