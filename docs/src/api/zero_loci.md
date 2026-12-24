@@ -23,7 +23,7 @@ a regular zero locus of `E`, assuming that a regular section exists.
 Use `zero_locus(E; check_global_generation=true)` to check that the defining
 bundle is globally generated. The check is opt-in because the constructor
 also serves to record formal data. It does not certify nonemptiness or
-regularity.
+regularity. For relative bundles, the check requires a sufficient certificate.
 See [Global generation](@ref global-generation) for the criterion used by
 this check and its literature references.
 
