@@ -3867,6 +3867,16 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test hash(marked_dynkin_type(OGr(2, 7))) != hash(marked_dynkin_type(SGr(2, 6)))
   end
 
+  @testset "Multiplicities that outgrow Int fail instead of wrapping around" begin
+    P = projective_space(3)
+    E = direct_sum(30 * structure_sheaf(P), 30 * line_bundle(P, 1))
+    # The rank is binomial(69, 10), and the multiplicities fit.
+    @test rank(symmetric_power(E, 10)) == binomial(69, 10)
+    # In Sym³⁰ the summand O(15) has multiplicity binomial(44, 15)² > 2⁶³.
+    @test_throws OverflowError symmetric_power(E, 30)
+    @test_throws OverflowError typemax(Int) * (2 * structure_sheaf(P))
+  end
+
   @testset "CompletelyReducibleBundle: equality ignores the order of summands" begin
     # A direct sum is unordered, so E(ω1) ⊕ E(ω2) and E(ω2) ⊕ E(ω1) are equal,
     # and must hash equally.  The graded pieces of a pullback rely on this:

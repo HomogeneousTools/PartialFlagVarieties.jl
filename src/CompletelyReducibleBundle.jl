@@ -110,13 +110,19 @@ struct _SummandCollector
 end
 _SummandCollector() = _SummandCollector(Pair{IrrepLevi,Int}[], Dict{IrrepLevi,Int}())
 
+# The multiplicities in a high power of a large bundle outgrow `Int`: fail
+# rather than wrap around.
+_times(a::Int, b::Int) = Base.checked_mul(a, b)
+_times(a::Int, b::Int, c::Int) = _times(_times(a, b), c)
+
 function _add!(collector::_SummandCollector, component::IrrepLevi, multiplicity::Int)
   summands = collector.summands
   position = get!(collector.positions, component, length(summands) + 1)
   if position > length(summands)
     push!(summands, component => multiplicity)
   else
-    summands[position] = component => summands[position].second + multiplicity
+    total = Base.checked_add(summands[position].second, multiplicity)
+    summands[position] = component => total
   end
   collector
 end
@@ -322,7 +328,10 @@ julia> rank(structure_sheaf(X))
 ```
 """
 function rank(E::CompletelyReducibleBundle)
-  sum(multiplicity * degree(component) for (component, multiplicity) in E.summands; init=0)
+  ranks = (
+    _times(multiplicity, degree(component)) for (component, multiplicity) in E.summands
+  )
+  reduce(Base.checked_add, ranks; init=0)
 end
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -894,7 +903,7 @@ function tensor_product(E::CompletelyReducibleBundle, F::CompletelyReducibleBund
   collector = _SummandCollector()
   for (a, multiplicity_a) in E.summands, (b, multiplicity_b) in F.summands
     for (c, multiplicity_c) in _tensor_product_terms(a, b)
-      _add!(collector, c, multiplicity_a * multiplicity_b * multiplicity_c)
+      _add!(collector, c, _times(multiplicity_a, multiplicity_b, multiplicity_c))
     end
   end
   _bundle(X, collector.summands)
@@ -971,7 +980,7 @@ function _convolve_powers(
     collector = _SummandCollector()
     for i in 0:j, (x, multiplicity_x) in a[j - i + 1], (y, multiplicity_y) in b[i + 1]
       for (z, multiplicity_z) in _tensor_product_terms(x, y)
-        _add!(collector, z, multiplicity_x * multiplicity_y * multiplicity_z)
+        _add!(collector, z, _times(multiplicity_x, multiplicity_y, multiplicity_z))
       end
     end
     collector.summands
@@ -1221,7 +1230,7 @@ function Base.:*(n::Integer, E::CompletelyReducibleBundle)
   _bundle(
     E.variety,
     Pair{IrrepLevi,Int}[
-      component => n * multiplicity for (component, multiplicity) in E.summands
+      component => _times(Int(n), multiplicity) for (component, multiplicity) in E.summands
     ],
   )
 end
