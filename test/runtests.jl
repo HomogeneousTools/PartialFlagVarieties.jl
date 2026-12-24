@@ -3093,6 +3093,31 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test !is_exceptional(structure_sheaf(cubic))
   end
 
+  @testset "Full length requires a diagonal Hodge diamond" begin
+    # The Fano threefold cut out by a (1, 1, 2) divisor has χ = 2, the length
+    # of its exceptional pair of line bundles. But h^{1,2} = 3, so it has no
+    # full exceptional sequence at all.
+    X = projective_space(1) * projective_space(1) * projective_space(2)
+    Z = zero_locus(line_bundle(X, [1, 1, 2]))
+    Es = [restrict(Z, line_bundle(X, [-1, 0, 0])), structure_sheaf(Z)]
+    @test euler_characteristic(Z) == length(Es) == 2
+    @test hodge_numbers(Z)[1, 2] == 3
+    @test is_exceptional_sequence(Es) === true
+    @test is_full_length_exceptional_sequence(Es) === false
+    @test PartialFlagVarieties._has_diagonal_hodge_diamond(Z) === false
+
+    # A plane has a diagonal Hodge diamond.
+    plane = zero_locus(line_bundle(projective_space(3), 1))
+    @test PartialFlagVarieties._has_diagonal_hodge_diamond(plane) === true
+
+    # On the Fano fourfold with ZeroLocus62 label 45.0T the computation leaves
+    # h^{1,2} symbolic, so the question stays open.
+    F = partial_flag_variety(TypeA{4}, (2, 3))
+    W = zero_locus(CompletelyReducibleBundle(F, [[1, 0, 0, 0], [1, 0, 1, 0]]))
+    @test !is_determined(hodge_numbers(W)[1, 2])
+    @test PartialFlagVarieties._has_diagonal_hodge_diamond(W) === missing
+  end
+
   @testset "Exceptional predicates require a common base" begin
     P3 = projective_space(3)
     Z = zero_locus(line_bundle(P3, 1))

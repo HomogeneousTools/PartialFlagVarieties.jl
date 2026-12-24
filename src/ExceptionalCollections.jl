@@ -191,17 +191,21 @@ end
     is_full_length_exceptional_sequence(Es::AbstractVector{<:Bundle}) -> Union{Bool,Missing}
 
 Check whether `Es` is an exceptional sequence that has the length of a full
-one: the topological Euler characteristic ``\\chi(X)`` of the variety ``X`` on
-which the bundles live. For ``\\mathrm{G}/\\mathrm{P}`` this is the number of
-Schubert cells, the rank of the Grothendieck group.
+one on the variety ``X`` on which the bundles live. A full exceptional sequence
+exists only if the Hodge diamond of ``X`` is diagonal, and its length is then
+the topological Euler characteristic
+``\\chi(X) = \\sum_p \\mathrm{h}^{p,p}(X)``. For ``\\mathrm{G}/\\mathrm{P}`` the
+Hodge diamond is diagonal and ``\\chi(X)`` is the number of Schubert cells,
+the rank of the Grothendieck group.
 
-A full exceptional sequence has this length, but the test does not certify
-fullness in the derived category.
+The test does not certify fullness in the derived category.
 
-Return `false` if the length differs. Otherwise return the result of
-[`is_exceptional_sequence`](@ref), which is `missing` if exceptionality is
-undecided. The bundles must live on the same variety. The sequence must not be
-empty, since an empty sequence does not determine its variety.
+Return `false` if the length differs from ``\\chi(X)``, if an off-diagonal
+Hodge number of a zero locus is nonzero, or if the sequence is not
+exceptional. Otherwise return `missing` if the Hodge numbers or exceptionality
+are undecided, and `true` if both are certified. The bundles must live on the
+same variety. The sequence must not be empty, since an empty sequence does not
+determine its variety.
 
 # Examples
 ```jldoctest
@@ -218,8 +222,19 @@ true
 function is_full_length_exceptional_sequence(Es::AbstractVector{<:Bundle})
   isempty(Es) &&
     throw(ArgumentError("An empty sequence does not determine its variety."))
-  length(Es) == euler_characteristic(_common_variety(Es)) || return false
-  return is_exceptional_sequence(Es)
+  X = _common_variety(Es)
+  length(Es) == euler_characteristic(X) || return false
+  diagonal = _has_diagonal_hodge_diamond(X)
+  diagonal === false && return false
+  return diagonal & is_exceptional_sequence(Es)
+end
+
+# Off-diagonal Hodge numbers rule out a full exceptional sequence, and make
+# the Euler characteristic differ from the sum of the diagonal.
+_has_diagonal_hodge_diamond(::PartialFlagVariety) = true
+function _has_diagonal_hodge_diamond(Z::ZeroLocus)
+  H = hodge_numbers(Z)
+  all(_has_dimension(H[p, q], 0) for p in axes(H, 1), q in axes(H, 2) if p != q)
 end
 
 # The variety on which all bundles of a nonempty sequence live.
