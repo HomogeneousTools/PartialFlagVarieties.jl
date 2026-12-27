@@ -323,7 +323,8 @@ nonnegative integer values of the variables and nonnegative entries, stays the
 same.
 
 1. Variables whose coefficients are proportional in all entries only occur
-   together, and become one parameter: `x_0 - x_1` is any integer.
+   together, and become one parameter: `x_0 - x_1` is any integer.  If no
+   entry bounds that integer, it stays a difference of two parameters.
 2. Every parameter is shifted to the lower bound that the entries give it, so
    that `x_0, -5 + x_0` reads `5 + x_0, x_0`.  A parameter that is only
    bounded above is reversed.
@@ -332,6 +333,9 @@ same.
 
 A bound that a parameter carries is kept: `2 - x_0, 1 - x_0` says that the
 second entry is at most 1, and is left alone.
+
+Every parameter of the result is a nonnegative integer, which the tests for
+a given dimension vector such as [`is_acyclic`](@ref) rely on.
 """
 function _normalize_parameters!(M::AbstractArray{AffineExpr})
   old_ids = Set{Int}()
@@ -385,6 +389,7 @@ function _normalize_parameters!(M::AbstractArray{AffineExpr})
   end
 
   constants = BigInt[M[i].constant for i in order]
+  unbounded = Int[]
   for k in eachindex(columns)
     column = columns[k]
     # The entries in which this parameter is the only one bound it.
@@ -400,8 +405,13 @@ function _normalize_parameters!(M::AbstractArray{AffineExpr})
     elseif !isempty(upper)
       constants .+= minimum(upper) .* column
       columns[k] = -column
+    else
+      push!(unbounded, k)
     end
   end
+  # A difference that no entry bounds stays a difference of two parameters,
+  # so that every parameter of the result is nonnegative.
+  append!(columns, [-columns[k] for k in unbounded])
 
   sort!(columns; by=column -> (findfirst(!iszero, column), -column))
   for (position, i) in enumerate(order)

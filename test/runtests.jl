@@ -3488,6 +3488,12 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test normal(2 * x(0) + 3 * x(1)) == [3 * x(0) + 2 * x(1)]
     # A parameter that is only bounded above is reversed.
     @test normal(x(0) - x(1) + x(2), x(1) - x(0) + 3) == [x(0) - x(1) + 3, x(1)]
+    # A difference that no entry bounds stays a difference, as every parameter
+    # is nonnegative: the first entry here can vanish.
+    @test normal(x(0) - x(1) + x(2) + 5, x(2)) == [x(0) + x(1) - x(2) + 5, x(0)]
+    @test PartialFlagVarieties._matches_cohomology(
+      normal(x(0) - x(1) + x(2) + 5, x(2), AffineExpr(0)), 0
+    ) === missing
     # A matrix is read row by row.
     @test PartialFlagVarieties._normalize_parameters!(AffineExpr[x(1) x(2); x(2) x(1)]) ==
       AffineExpr[x(0) x(1); x(1) x(0)]
