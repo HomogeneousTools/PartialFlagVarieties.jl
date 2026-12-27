@@ -33,7 +33,7 @@ export borel_weil_bott
 const _BWB_WEIGHT_CACHE = let b = _default_cache_budget()
   LRU{WeightLatticeElem,Union{Nothing,Tuple{Int,WeightLatticeElem}}}(;
     maxsize=_cache_maxsize(b, _DEFAULT_BWB_FRAC * 0.2),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 
@@ -201,21 +201,12 @@ end
 #  Character-valued cohomology computation
 # ═══════════════════════════════════════════════════════════════════════════════
 
-function _weight_counts(comps::Vector{IrrepLevi})
-  weight_counts = Dict{WeightLatticeElem,Int}()
-  for comp in comps
-    λ = p_dominant_weight(comp)
-    weight_counts[λ] = get(weight_counts, λ, 0) + 1
-  end
-  weight_counts
-end
-
-function _cohomology_many(comps::Vector{IrrepLevi}, d::Int, DT::DynkinType)
+# The summands `comps` of a bundle are distinct, so their weights need no counting.
+function _cohomology_many(comps::Vector{Pair{IrrepLevi,Int}}, d::Int, DT::DynkinType)
   entries = [WeylCharacter(DT) for _ in 0:d]
-  weight_counts = _weight_counts(comps)
 
-  for (λ, mult) in weight_counts
-    result = borel_weil_bott(λ)
+  for (component, mult) in comps
+    result = borel_weil_bott(p_dominant_weight(component))
     result === nothing && continue
     (deg, μ) = result
     0 <= deg <= d || continue
@@ -273,13 +264,14 @@ julia> degree(cohomology(line_bundle(X, 1); characters=true)[0])  # V(ω₁), di
 """
 function cohomology(E::CompletelyReducibleBundle; characters::Bool=false)
   d = dimension(E.variety)
-  comps = components(E)
+  comps = E.summands
+  single = length(comps) == 1 && last(only(comps)) == 1
   if characters
-    length(comps) == 1 && return _cohomology_single(d, p_dominant_weight(only(comps)))
+    single && return _cohomology_single(d, p_dominant_weight(first(only(comps))))
     return _cohomology_many(comps, d, dynkin_type(variety(E)))
   end
   isempty(comps) && return Cohomology{BigInt}(zeros(BigInt, d + 1), d)
-  length(comps) == 1 && return _dimensions_single(d, p_dominant_weight(only(comps)))
+  single && return _dimensions_single(d, p_dominant_weight(first(only(comps))))
   _dimensions_many(comps, d)
 end
 
@@ -311,11 +303,10 @@ function dimensions(H::Cohomology{WeylCharacter})
   Cohomology{BigInt}(entries, H.max_degree)
 end
 
-function _dimensions_many(comps::Vector{IrrepLevi}, d::Int)
+function _dimensions_many(comps::Vector{Pair{IrrepLevi,Int}}, d::Int)
   entries = zeros(BigInt, d + 1)
-  weight_counts = _weight_counts(comps)
-  for (λ, mult) in weight_counts
-    result = borel_weil_bott(λ)
+  for (component, mult) in comps
+    result = borel_weil_bott(p_dominant_weight(component))
     result === nothing && continue
     deg, μ = result
     if 0 <= deg <= d
@@ -441,11 +432,10 @@ Synonym for [`euler_characteristic(H)`](@ref).
 """
 chi(H::Cohomology) = euler_characteristic(H)
 
-function _euler_characteristic_many(comps::Vector{IrrepLevi})::BigInt
-  weight_counts = _weight_counts(comps)
+function _euler_characteristic_many(comps::Vector{Pair{IrrepLevi,Int}})::BigInt
   result = BigInt(0)
-  for (λ, mult) in weight_counts
-    bwb = borel_weil_bott(λ)
+  for (component, mult) in comps
+    bwb = borel_weil_bott(p_dominant_weight(component))
     bwb === nothing && continue
     (deg, μ) = bwb
     result += (iseven(deg) ? 1 : -1) * mult * degree(μ)
@@ -481,9 +471,10 @@ julia> euler_characteristic(structure_sheaf(X))
 ```
 """
 function euler_characteristic(E::CompletelyReducibleBundle)
-  comps = components(E)
+  comps = E.summands
   isempty(comps) && return BigInt(0)
-  length(comps) == 1 && return _euler_characteristic_single(p_dominant_weight(only(comps)))
+  length(comps) == 1 && last(only(comps)) == 1 &&
+    return _euler_characteristic_single(p_dominant_weight(first(only(comps))))
   _euler_characteristic_many(comps)
 end
 

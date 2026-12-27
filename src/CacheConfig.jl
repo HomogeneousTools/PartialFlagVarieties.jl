@@ -2,7 +2,7 @@
 #  CacheConfig.jl — LRU cache configuration and public management API
 #
 #  All global caches in PartialFlagVarieties use LRU{K,V} from LRUCache.jl
-#  with memory-based eviction (by = Base.summarysize). This file provides:
+#  with memory-based eviction (entry sizes are estimated by _cache_bytes). This file provides:
 #
 #   - Preferences-based persistent configuration (read in __init__)
 #   - Runtime API: configure_caches!, clear_caches!, cache_info

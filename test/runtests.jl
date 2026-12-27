@@ -4167,6 +4167,35 @@ mdt(DT::DynkinType, marked) = MarkedDynkinType(DT, marked)
       0
   end
 
+  @testset "The stored hash of a variety does not depend on the process" begin
+    # It is built from the hash of the Dynkin type, which Semisimple.jl builds
+    # from the name of the type.
+    @test hash(TypeA(4)) == hash(hash("A4"))
+    @test hash(marked_dynkin_type(Gr(2, 5))) == hash(hash((2,), hash(TypeA(4))))
+    @test hash(marked_dynkin_type(Gr(2, 5))) != hash(marked_dynkin_type(Gr(3, 5)))
+    @test hash(marked_dynkin_type(OGr(2, 7))) != hash(marked_dynkin_type(SGr(2, 6)))
+  end
+
+  @testset "Multiplicities that outgrow Int fail instead of wrapping around" begin
+    P = projective_space(3)
+    E = direct_sum(30 * structure_sheaf(P), 30 * line_bundle(P, 1))
+    # The rank is binomial(69, 10), and the multiplicities fit.
+    @test rank(symmetric_power(E, 10)) == binomial(69, 10)
+    # In Sym³⁰ the summand O(15) has multiplicity binomial(44, 15)² > 2⁶³.
+    @test_throws OverflowError symmetric_power(E, 30)
+    @test_throws OverflowError typemax(Int) * (2 * structure_sheaf(P))
+  end
+
+  @testset "A direct sum lists equal summands together" begin
+    P = projective_space(3)
+    O0, O1 = structure_sheaf(P), line_bundle(P, 1)
+    @test sprint(show, O0 + O1) == "E(0) ⊕ E(ω1)"
+    # Equal summands are stored once, at the place of the first.
+    @test sprint(show, O0 + O1 + O0) == "E(0) ⊕ E(0) ⊕ E(ω1)"
+    @test components(O0 + O1 + O0) == components(2 * O0 + O1)
+    @test sprint(show, zero_bundle(P)) == "0"
+  end
+
   @testset "CompletelyReducibleBundle: equality ignores the order of summands" begin
     # A direct sum is unordered, so E(ω1) ⊕ E(ω2) and E(ω2) ⊕ E(ω1) are equal,
     # and must hash equally.  The graded pieces of a pullback rely on this:
