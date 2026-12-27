@@ -109,13 +109,17 @@ is_sublocus(Z::ZeroLocus, W::ZeroLocus) =
 # ═══════════════════════════════════════════════════════════════════════════════
 
 """
-    zero_locus(E::CompletelyReducibleBundle) -> ZeroLocus
+    zero_locus(E::CompletelyReducibleBundle; check_global_generation=false) -> ZeroLocus
 
 Construct the zero locus of a regular section of the equivariant
 bundle ``\\mathcal{E}``.  Requires ``\\mathrm{rank}(\\mathcal{E}) \\le \\dim(X)``.
 
 This constructor assumes such a regular section exists; it does not try to
 prove existence or regularity, and it does not choose or store a section.
+Pass `check_global_generation=true` to reject a defining bundle that is not
+[`is_globally_generated`](@ref). This optional check preserves the ability to
+record formal zero-locus data; global generation alone does not prove that
+the zero locus is nonempty or has the expected codimension.
 
 # Examples
 ```jldoctest
@@ -129,13 +133,17 @@ julia> dimension(Z)
 3
 ```
 """
-function zero_locus(E::CompletelyReducibleBundle)
+function zero_locus(E::CompletelyReducibleBundle; check_global_generation::Bool=false)
   X = E.variety
   r = Int(rank(E))
   d = dimension(X)
   r <= d || throw(ArgumentError(
     "Bundle rank $r exceeds ambient dimension $d."
   ))
+  check_global_generation && !is_globally_generated(E) &&
+    throw(
+      ArgumentError("The defining bundle is not globally generated.")
+    )
   ZeroLocus(X, E, nothing)
 end
 
@@ -185,9 +193,11 @@ components of that relation give `Z = Z_1 × ⋯ × Z_k`, and this returns the
 splits off as the whole flag variety. Returns the singleton `[Z]` when `Z` is
 irreducible in this "partition the ambient factors" sense.
 
-A factor is kept when it is positive-dimensional or a set of `m ≥ 2` points (the
-latter disconnects `Z` into `m` copies); a single reduced point is a Künneth
-identity and is dropped. `n_factors` counts the kept factors.
+Among zero-dimensional factors, only a single reduced point is dropped.
+An empty factor makes the whole product empty, and a set of `m ≥ 2` points
+gives `m` disjoint copies of the other factors.
+If the defining bundle has a trivial summand, return `[Z]` so that the
+Koszul computation retains its constant equation.
 
 `hodge_numbers`, `hochschild_cohomology`, and cohomology of the tangent bundle
 recombine the factors by the Künneth formula, which determines
@@ -208,6 +218,9 @@ function factors(Z::ZeroLocus)
     for summand in components(Z.defining_bundle)
   ]
   supports = [findall(block -> any(!iszero, block), row) for row in summand_rows]
+  # A trivial summand belongs to no block. Dropping its nonzero constant
+  # equation would turn an empty zero locus into a nonempty product.
+  any(isempty, supports) && return [Z]
 
   blocks = _connected_ambient_factors(supports, length(ambient_factors))
   length(blocks) == 1 && return [Z]
@@ -219,7 +232,7 @@ function factors(Z::ZeroLocus)
     weights = [
       _summand_row_to_weight(row[block], subtype)
       for
-      (row, support) in zip(summand_rows, supports) if support ⊆ block && !isempty(support)
+      (row, support) in zip(summand_rows, supports) if support ⊆ block
     ]
     subbundle = if isempty(weights)
       zero_bundle(subvariety)
@@ -231,11 +244,9 @@ function factors(Z::ZeroLocus)
     rank(subbundle) > dimension(subvariety) && return [Z]
     push!(parts, zero_locus(subbundle))
   end
-  # Keep positive-dimensional factors and multi-point (m ≥ 2) sets; drop single
-  # reduced points, which are Künneth identities. `dimension >= 1` short-circuits,
-  # so χ(𝒪) is evaluated only on 0-dimensional parts, where it equals h⁰(𝒪), the
-  # number of points (a cheap BWB alternating sum).
-  filter(part -> dimension(part) >= 1 || euler_characteristic(part) >= 2, parts)
+  # In dimension zero the Euler characteristic counts points. Only one
+  # point is a Künneth identity.
+  filter(part -> dimension(part) > 0 || euler_characteristic(part) != 1, parts)
 end
 
 # Partition the ambient factors `1:n` into connected blocks, joining two factors
@@ -275,9 +286,7 @@ different twists are requested.
 """
 function _koszul_wedges!(Z::ZeroLocus)
   if Z.koszul_wedges === nothing
-    r = Int(rank(Z.defining_bundle))
-    E_dual = dual(Z.defining_bundle)
-    Z.koszul_wedges = CompletelyReducibleBundle[exterior_power(E_dual, i) for i in 0:r]
+    Z.koszul_wedges = _exterior_powers(dual(Z.defining_bundle))
   end
   Z.koszul_wedges
 end
@@ -350,13 +359,13 @@ end
 const _BWB_PAIR_CACHE = let b = _default_cache_budget()
   LRU{Tuple{IrrepLevi,IrrepLevi},Vector{Pair{Int,BigInt}}}(;
     maxsize=_cache_maxsize(b, _DEFAULT_BWB_FRAC * 0.8),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 const _COTANGENT_POWER_CACHE = let b = _default_cache_budget()
   LRU{Tuple{MarkedDynkinType,Int},CompletelyReducibleBundle}(;
     maxsize=_cache_maxsize(b, _DEFAULT_STRUCTURAL_FRAC * 0.1),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 
@@ -370,7 +379,7 @@ end
 const _FILTERED_COTANGENT_POWER_CACHE = let b = _default_cache_budget()
   LRU{Tuple{MarkedDynkinType,Int},FilteredBundle}(;
     maxsize=_cache_maxsize(b, _DEFAULT_STRUCTURAL_FRAC * 0.1),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 
@@ -869,7 +878,7 @@ function fano_index(Z::ZeroLocus)
   )
   m = marked[1]
   det_E = det(Z.defining_bundle)
-  deg_det = p_dominant_weight(only(det_E.components)).vec[m]
+  deg_det = p_dominant_weight(only(components(det_E))).vec[m]
   fano_index(Z.ambient) - deg_det
 end
 

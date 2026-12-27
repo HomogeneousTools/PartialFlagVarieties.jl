@@ -20,6 +20,13 @@ Calabi–Yau / Fano classification.
 The constructor `zero_locus(E)` records the ambient variety and defining bundle,
 but it does not choose or store a section. It represents the data of
 a regular zero locus of `E`, assuming that a regular section exists.
+Use `zero_locus(E; check_global_generation=true)` to check that the defining
+bundle is globally generated. The check is opt-in because the constructor
+also serves to record formal data. It does not certify nonemptiness or
+regularity.
+See [Global generation](@ref global-generation) for the criterion used by
+this check and its literature references.
+
 Accordingly, equality compares the ambient variety and defining bundle. It does
 not compare sections, test containment, or recognize abstractly isomorphic
 subvarieties.
@@ -71,8 +78,25 @@ The product of two recorded zero loci is formed in the product ambient variety.
 Its defining bundle is the [`external_direct_sum`](@ref) of the two defining
 bundles.
 
+For example, the zero bundle imposes no equations, whereas a nonzero
+section of the trivial line bundle has no zeros.
+
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> X = projective_space(1) * projective_space(2);
+
+julia> euler_characteristic(zero_locus(zero_bundle(X)))
+6
+
+julia> euler_characteristic(zero_locus(structure_sheaf(X)))
+0
+```
+
 ```@docs
 product(::ZeroLocus, ::ZeroLocus, ::ZeroLocus...)
+factors(::ZeroLocus)
+n_factors(::ZeroLocus)
 ```
 
 ## Bundles on a zero locus

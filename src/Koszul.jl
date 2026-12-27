@@ -85,23 +85,23 @@ Base.iszero(H::Cohomology{AffineExpr}) = all(is_zero_expr, H.entries)
 
 is_acyclic(H::Cohomology{AffineExpr}) = _matches_cohomology(H.entries, 0)
 
+# Whether a symbolic dimension equals `target`: `missing` if its free
+# parameters, which are all nonnegative, leave that open.
+function _has_dimension(h::AffineExpr, target::Int)
+  is_determined(h) && return h.constant == target
+  h.constant > target && all(>=(0), values(h.coeffs)) && return false
+  h.constant < target && all(<=(0), values(h.coeffs)) && return false
+  return missing
+end
+
 # Test for the dimension vector (h0, 0, …, 0). Acyclicity requires h0 = 0,
 # whereas an exceptional object's self-Ext groups require h0 = 1.
-function _matches_cohomology(entries::AbstractVector{AffineExpr}, h0::Int)
-  determined = true
-  for (i, h) in enumerate(entries)
-    target = i == 1 ? h0 : 0
-    if is_determined(h)
-      h.constant == target || return false
-      continue
-    end
+_matches_cohomology(entries::AbstractVector{<:Integer}, h0::Int) =
+  all(h == (i == 1 ? h0 : 0) for (i, h) in enumerate(entries))
 
-    # All free parameters are nonnegative.
-    h.constant > target && all(>=(0), values(h.coeffs)) && return false
-    h.constant < target && all(<=(0), values(h.coeffs)) && return false
-    determined = false
-  end
-  determined && return true
+function _matches_cohomology(entries::AbstractVector{AffineExpr}, h0::Int)
+  matches = all(_has_dimension(h, i == 1 ? h0 : 0) for (i, h) in enumerate(entries))
+  ismissing(matches) || return matches
 
   # Unknown ranks can cancel in the alternating sum.
   χ = _alternating_sum(entries)

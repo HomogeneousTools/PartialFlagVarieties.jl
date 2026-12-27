@@ -64,6 +64,54 @@ Let ``\mu = \lambda + \rho`` where ``\rho`` is the Weyl vector.
 For a bundle on ``\mathrm{G}/\mathrm{P}``, we apply this to each irreducible Levi summand by
 converting back to an ambient weight via the decomposition matrix.
 
+## [Global generation](@id global-generation)
+
+For an irreducible homogeneous bundle ``\mathcal{E}_\lambda``, Borel–Weil
+gives nonzero global sections exactly when the ambient highest weight
+``\lambda`` is dominant for ``\mathrm{G}``.
+The image of evaluation at the base point is a nonzero ``\mathrm{P}``-submodule
+of the irreducible fibre, hence the whole fibre; transitivity then gives
+surjectivity at every point.
+See Biliotti–Ghigi, Theorem 3.3 and the first proof of Theorem 1.1
+([arXiv:0709.2104](https://arxiv.org/abs/0709.2104)).
+
+A direct sum is globally generated exactly when every summand is globally
+generated. Thus [`is_globally_generated`](@ref) checks that each
+[`IrrepLevi`](@ref) component has a dominant ambient highest weight,
+including at marked nodes. The zero bundle satisfies the criterion vacuously.
+
+For a [`FilteredBundle`](@ref) the graded pieces decide only part of the
+question. If every piece is globally generated, so is the bundle: such a piece
+has no higher cohomology, so the sections of each successive quotient lift.
+If the top piece is not globally generated, neither is the bundle, because
+the top piece is a quotient. Otherwise the answer depends on the extension
+maps and `is_globally_generated` returns `missing`. For example, the tangent
+bundle of ``\mathrm{SGr}(2,6)`` is globally generated, but its bottom piece
+is not.
+
+!!! warning "Snow's erratum and nonsplit bundles"
+    Snow's 1989 *Spanning homogeneous vector bundles* treats general
+    homogeneous bundles. His 1992 erratum corrects Lemma 2(2): the
+    nonnegative alpha-index condition in Theorem 2 and its corollary is
+    necessary but not sufficient for global generation.
+    The criterion above follows independently from Borel–Weil for completely
+    reducible bundles; in general it does not decide global generation of a
+    nonsplit bundle from its associated graded.
+
+### References
+
+- Leonardo Biliotti and Alessandro Ghigi, *Homogeneous bundles and the first
+  eigenvalue of symmetric spaces*, *Annales de l'Institut Fourier* **58**
+  (2008), 2315–2331, Theorem 3.3 and the first proof of Theorem 1.1.
+  [arXiv:0709.2104](https://arxiv.org/abs/0709.2104),
+  [doi:10.5802/aif.2415](https://doi.org/10.5802/aif.2415).
+- Dennis M. Snow, *Spanning homogeneous vector bundles*,
+  *Commentarii Mathematici Helvetici* **64** (1989), 395–400.
+  [doi:10.1007/BF02564684](https://doi.org/10.1007/BF02564684).
+- Dennis M. Snow, erratum to *Spanning homogeneous vector bundles*,
+  *Commentarii Mathematici Helvetici* **67** (1992), 498.
+  [doi:10.1007/BF02566515](https://doi.org/10.1007/BF02566515).
+
 ## Topological invariants
 
 - **Dimension**: ``\dim(\mathrm{G}/\mathrm{P}) = |\Phi^+_{\mathrm{G}}| - |\Phi^+_{\mathrm{L}}|`` (positive roots of ``\mathrm{G}``

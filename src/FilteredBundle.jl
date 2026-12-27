@@ -74,6 +74,8 @@ struct FilteredBundle <: Bundle
   end
 end
 
+_cache_bytes(F::FilteredBundle) = sum(_cache_bytes, F.pieces; init=64)
+
 # ─── Accessors ───────────────────────────────────────────────────────────────
 
 """
@@ -99,6 +101,85 @@ Return the number of filtration steps (graded pieces).
 n_filtration_steps(F::FilteredBundle) = length(F.pieces)
 
 """
+    is_ample(F::FilteredBundle) -> Union{Bool,Missing}
+
+Whether `F` is ample, as far as its graded pieces decide. Zero pieces are
+ignored, and the zero bundle is ample by convention.
+
+Return `true` if every graded piece is ample, because an extension of ample
+bundles is ample. Return `false` if the top piece is not ample, because it is
+a quotient of `F` and a quotient of an ample bundle is ample (Hartshorne,
+*Ample vector bundles*, MR0193092, Corollary 3.4 and Proposition 2.2).
+Return `missing` otherwise: ampleness then depends on the extension maps,
+which `FilteredBundle` does not record.
+
+# Examples
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> P = projective_space(1);
+
+julia> is_ample(FilteredBundle(P, [line_bundle(P, 1), structure_sheaf(P)]))
+false
+
+julia> is_ample(FilteredBundle(P, [structure_sheaf(P), line_bundle(P, 2)]))
+missing
+```
+"""
+is_ample(F::FilteredBundle) = _decided_by_graded_pieces(is_ample, F)
+
+"""
+    is_globally_generated(F::FilteredBundle) -> Union{Bool,Missing}
+
+Whether `F` is globally generated, as far as its graded pieces decide. Zero
+pieces are ignored.
+
+Return `true` if every graded piece is globally generated: such a piece has no
+higher cohomology by Borel–Weil–Bott, so the sections of each successive
+quotient lift. Return `false` if the top piece is not globally generated,
+because it is a quotient of `F`. Return `missing` otherwise: global generation
+then depends on the extension maps, which `FilteredBundle` does not record.
+
+# Examples
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> P = projective_space(1);
+
+julia> is_globally_generated(FilteredBundle(P, [structure_sheaf(P), line_bundle(P, 1)]))
+true
+
+julia> is_globally_generated(FilteredBundle(P, [line_bundle(P, -1), line_bundle(P, 1)]))
+missing
+```
+"""
+is_globally_generated(F::FilteredBundle) =
+  _decided_by_graded_pieces(is_globally_generated, F)
+
+# For a property that passes to quotients and to extensions of the nonzero
+# graded pieces: it holds if every piece has it and fails if the top piece,
+# a quotient of `F`, lacks it.
+function _decided_by_graded_pieces(property, F::FilteredBundle)
+  pieces = filter(!iszero, graded_pieces(F))
+  all(property, pieces) && return true
+  return property(last(pieces)) ? missing : false
+end
+
+"""
+    ampleness_index(F::FilteredBundle) -> Union{Int,Missing}
+
+Return [`ampleness_index`](@ref) of the unique nonzero graded piece of `F`.
+With several nonzero pieces, return zero if [`is_ample`](@ref) certifies
+ampleness and `missing` otherwise, since the extension maps can affect
+`k`-ampleness.
+"""
+function ampleness_index(F::FilteredBundle)
+  pieces = filter(!iszero, graded_pieces(F))
+  length(pieces) == 1 && return ampleness_index(only(pieces))
+  return is_ample(F) === true ? 0 : missing
+end
+
+"""
     total_bundle(F::FilteredBundle) -> CompletelyReducibleBundle
 
 Return the total bundle as a [`CompletelyReducibleBundle`](@ref),
@@ -117,10 +198,11 @@ true
 ```
 """
 function total_bundle(F::FilteredBundle)
-  all_components = IrrepLevi[
-    component for piece in F.pieces for component in components(piece)
-  ]
-  CompletelyReducibleBundle(F.variety, all_components)
+  collector = _SummandCollector()
+  for piece in F.pieces
+    _add!(collector, piece.summands)
+  end
+  _bundle(F.variety, collector.summands)
 end
 
 """
@@ -175,18 +257,18 @@ function tensor_product(F::FilteredBundle, G::FilteredBundle)
     ),
   )
 
-  terms = Dict{Int,Vector{IrrepLevi}}()
+  terms = Dict{Int,_SummandCollector}()
   for (i, piece_F) in enumerate(graded_pieces(F))
     for (j, piece_G) in enumerate(graded_pieces(G))
       piece = tensor_product(piece_F, piece_G)
-      append!(get!(terms, i + j, IrrepLevi[]), components(piece))
+      _add!(get!(_SummandCollector, terms, i + j), piece.summands)
     end
   end
 
   FilteredBundle(
     variety(F),
     CompletelyReducibleBundle[
-      CompletelyReducibleBundle(variety(F), terms[degree]) for
+      _bundle(variety(F), terms[degree].summands) for
       degree in sort!(collect(keys(terms)))
     ],
   )
@@ -350,7 +432,7 @@ function _graded_power(power, F::FilteredBundle, k::Integer)
 
   pieces = graded_pieces(F)
   s = length(pieces)
-  weight_terms = Dict{Int,Vector{IrrepLevi}}()
+  weight_terms = Dict{Int,_SummandCollector}()
 
   for α in multiexponents(s, k)
     factors = CompletelyReducibleBundle[]
@@ -362,13 +444,13 @@ function _graded_power(power, F::FilteredBundle, k::Integer)
     isempty(factors) && continue
     term = reduce(tensor_product, factors)
     filtration_degree = sum(i * α[i] for i in 1:s)
-    append!(get!(weight_terms, filtration_degree, IrrepLevi[]), components(term))
+    _add!(get!(_SummandCollector, weight_terms, filtration_degree), term.summands)
   end
 
   FilteredBundle(
     F.variety,
     CompletelyReducibleBundle[
-      CompletelyReducibleBundle(F.variety, weight_terms[filtration_degree]) for
+      _bundle(F.variety, weight_terms[filtration_degree].summands) for
       filtration_degree in sort!(collect(keys(weight_terms)))
     ],
   )
