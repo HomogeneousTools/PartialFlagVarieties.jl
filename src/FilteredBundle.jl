@@ -225,6 +225,20 @@ equals the empty filtered bundle on the same variety.
 """
 Base.iszero(F::FilteredBundle) = all(iszero, graded_pieces(F))
 
+# Assemble a filtered bundle from irreducible components indexed by filtration
+# degree, omitting absent degrees while preserving their order.
+function _filtered_bundle_from_graded_components(
+  X::PartialFlagVariety, terms::AbstractDict{Int,<:AbstractVector{IrrepLevi}}
+)
+  FilteredBundle(
+    X,
+    [
+      CompletelyReducibleBundle(X, terms[degree]) for
+      degree in sort!(collect(keys(terms)))
+    ],
+  )
+end
+
 # ═══════════════════════════════════════════════════════════════════════════════
 #  Tensor products involving FilteredBundle
 # ═══════════════════════════════════════════════════════════════════════════════
