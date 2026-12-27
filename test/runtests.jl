@@ -3204,8 +3204,8 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test is_hodge_tate(plane) === true
 
     # On the Fano fourfold with ZeroLocus62 label 52.4B the row of Ω¹ is
-    # (0, 2, x, -5 + x, 0), so no entry decides the question. But
-    # -χ(Ω¹) = -3 cannot be h^{1,1}.
+    # (0, 2, 5 + x, x, 0): no entry is determined, but h^{1,2} is at least 5,
+    # and -χ(Ω¹) = -3 cannot be h^{1,1}.
     V = zero_locus(
       CompletelyReducibleBundle(
         partial_flag_variety(TypeA{5}, (1, 2)), [[0, 0, 0, 0, 1], [0, 3, 0, 0, 0]]
