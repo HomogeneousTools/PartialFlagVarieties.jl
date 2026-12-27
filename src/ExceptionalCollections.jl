@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════════════════════
-#  ExceptionalCollections — exceptional objects and collections on G/P
+#  ExceptionalCollections — exceptional objects on G/P and its zero loci
 #
 #  Implements predicates for exceptionality and standard constructions:
 #
@@ -9,7 +9,7 @@
 #   - is_strong_exceptional_pair  check Hom(E,F) free + Ext^{>0}(E,F)=0
 #   - is_exceptional_sequence   pairwise exceptionality
 #   - is_strong_exceptional_sequence  pairwise strong exceptionality
-#   - is_full_exceptional_sequence    check length = χ(X)
+#   - is_full_length_exceptional_sequence  exceptional of length χ(X)
 #
 #   Standard collections
 #   - beilinson_collection      O, O(1), ..., O(n) on ℙⁿ
@@ -20,16 +20,13 @@
 
 export is_exceptional, is_exceptional_pair, is_strong_exceptional_pair
 export is_exceptional_sequence, is_strong_exceptional_sequence
-export is_full_exceptional_sequence
+export is_full_length_exceptional_sequence
 export beilinson_collection, beilinson_collection_dual
 export kapranov_collection
 export schur_functor, kapranov_bundles_grassmannian
 
 const _SEQUENCE_STATUS_CACHE = let b = _default_cache_budget()
-  LRU{
-    Tuple{Vector{CompletelyReducibleBundle},CompletelyReducibleBundle},
-    NTuple{2,Union{Bool,Missing}},
-  }(;
+  LRU{Vector{Bundle},NTuple{2,Union{Bool,Missing}}}(;
     maxsize=_cache_maxsize(b, _DEFAULT_STRUCTURAL_FRAC * 0.1),
     by=Base.summarysize,
   )
@@ -40,15 +37,22 @@ end
 # ═══════════════════════════════════════════════════════════════════════════════
 
 """
-    is_exceptional(E::CompletelyReducibleBundle) -> Bool
+    is_exceptional(E::Bundle) -> Union{Bool,Missing}
 
-Check whether `E` is an exceptional object in `D^b(G/P)`.
+Check whether `E` is an exceptional object on its base variety.
+Accept a completely reducible or filtered homogeneous bundle, or a bundle
+already defined on a zero locus.
 
 An object `E` is **exceptional** if:
 - ``\\operatorname{Hom}(\\mathcal{E}, \\mathcal{E}) = \\mathbb{C}``  (i.e., ``\\mathrm{h}^0(\\mathcal{E}^\\vee \\otimes \\mathcal{E}) = 1``), and
 - ``\\operatorname{Ext}^i(\\mathcal{E}, \\mathcal{E}) = 0`` for all ``i > 0``  (i.e., ``\\mathrm{h}^i(\\mathcal{E}^\\vee \\otimes \\mathcal{E}) = 0``).
 
 Uses Borel–Weil–Bott to compute cohomology of ``\\mathcal{E}^\\vee \\otimes \\mathcal{E}``.
+For a [`FilteredBundle`](@ref), use the spectral sequence of the filtration,
+and for a [`ZeroLocusBundle`](@ref) its ambient presentation and the Koszul
+resolution. Return `true` when the required dimensions are certified, `false`
+when they are ruled out and `missing` when the computation is inconclusive.
+A [`CompletelyReducibleBundle`](@ref) never gives `missing`.
 
 # Examples
 ```jldoctest
@@ -63,20 +67,21 @@ julia> is_exceptional(line_bundle(X, 2))
 true
 ```
 """
-function is_exceptional(E::CompletelyReducibleBundle)
-  H = cohomology(dual(E) ⊗ E)
-  H[0] == 1 && all(H[i] == 0 for i in 1:(H.max_degree))
-end
+is_exceptional(E::Bundle) = _matches_cohomology(cohomology(dual(E) ⊗ E).entries, 1)
 
 """
-    is_exceptional_pair(E::CompletelyReducibleBundle, F::CompletelyReducibleBundle) -> Bool
+    is_exceptional_pair(E::Bundle, F::Bundle) -> Union{Bool,Missing}
 
 Check whether `(E, F)` is an **exceptional pair**: ``\\operatorname{RHom}(\\mathcal{F}, \\mathcal{E}) = 0``,
-i.e., ``\\mathrm{H}^i(\\mathrm{G}/\\mathrm{P},\\, \\mathcal{F}^\\vee \\otimes \\mathcal{E}) = 0`` for all ``i \\geq 0``.
+i.e., ``\\mathrm{H}^i(X,\\, \\mathcal{F}^\\vee \\otimes \\mathcal{E}) = 0`` for all ``i \\geq 0``,
+where ``X`` is their common base variety.
 
 Note: this is the orthogonality condition; the pair is ordered so that
 ``(\\mathcal{E}_i, \\mathcal{E}_j)`` is an exceptional pair for ``i < j`` in an exceptional
 sequence ``\\langle \\mathcal{E}_1, \\ldots, \\mathcal{E}_n \\rangle``.
+The bundles must live on the same variety. Ambient bundles must be explicitly
+restricted before pairing them with bundles on a zero locus.
+Return `missing` if [`is_acyclic`](@ref) cannot decide vanishing.
 
 # Examples
 ```jldoctest
@@ -92,17 +97,22 @@ julia> is_exceptional_pair(O0, O1)
 true
 ```
 """
-function is_exceptional_pair(E::CompletelyReducibleBundle, F::CompletelyReducibleBundle)
+function is_exceptional_pair(E::Bundle, F::Bundle)
+  variety(E) == variety(F) ||
+    throw(ArgumentError("Exceptionality requires bundles on the same variety."))
   # Ext^i(F, E) = H^i(F^∨ ⊗ E)
   return is_acyclic(dual(F) ⊗ E)
 end
 
 """
-    is_strong_exceptional_pair(E::CompletelyReducibleBundle, F::CompletelyReducibleBundle) -> Bool
+    is_strong_exceptional_pair(E::Bundle, F::Bundle) -> Union{Bool,Missing}
 
 Check whether `(E, F)` is a **strong exceptional pair**:
 - ``\\operatorname{Ext}^i(\\mathcal{F}, \\mathcal{E}) = 0`` for all ``i`` (i.e., ``(\\mathcal{E}, \\mathcal{F})`` is an exceptional pair), and
 - ``\\operatorname{Ext}^i(\\mathcal{E}, \\mathcal{F}) = 0`` for all ``i > 0`` (only ``\\operatorname{Hom}(\\mathcal{E}, \\mathcal{F})`` can be nonzero).
+
+Both bundles must live on the same variety. Return `false` if either condition
+fails and `missing` if neither fails but at least one is undecided.
 
 # Examples
 ```jldoctest
@@ -118,25 +128,20 @@ julia> is_strong_exceptional_pair(O0, O1)
 true
 ```
 """
-function is_strong_exceptional_pair(
-  E::CompletelyReducibleBundle, F::CompletelyReducibleBundle
-)
-  # Check RHom(F, E) = 0
-  is_exceptional_pair(E, F) || return false
-  # Check Ext^{>0}(E, F) = 0, i.e., H^i(E^∨ ⊗ F) = 0 for i > 0
-  _has_no_positive_exts(E, F)
+function is_strong_exceptional_pair(E::Bundle, F::Bundle)
+  pair = is_exceptional_pair(E, F)
+  pair === false && return false
+  return pair & _has_no_positive_exts(E, F)
 end
 
-function _has_no_positive_exts(E::CompletelyReducibleBundle, F::CompletelyReducibleBundle)
-  H = cohomology(dual(E) ⊗ F)
-  all(H[i] == 0 for i in 1:(H.max_degree))
-end
+_has_no_positive_exts(E::Bundle, F::Bundle) =
+  _matches_cohomology(@view(cohomology(dual(E) ⊗ F).entries[2:end]), 0)
 
 """
     is_exceptional_sequence(Es::Vector{<:CompletelyReducibleBundle}) -> Bool
 
 Check whether `Es = [E₁, ..., Eₙ]` is an **exceptional sequence**:
-- Each ``\\mathcal{E}_i`` is exceptional (``\\operatorname{Ext}^\\vee(\\mathcal{E}_i, \\mathcal{E}_i) = \\mathbb{C}``), and
+- Each ``\\mathcal{E}_i`` is exceptional (``\\operatorname{Ext}^\\bullet(\\mathcal{E}_i, \\mathcal{E}_i) = \\mathbb{C}``), and
 - ``(\\mathcal{E}_i, \\mathcal{E}_j)`` is an exceptional pair (``\\operatorname{RHom}(\\mathcal{E}_j, \\mathcal{E}_i) = 0``) for all ``i < j``.
 
 # Examples
@@ -183,21 +188,22 @@ function is_strong_exceptional_sequence(Es::Vector{<:CompletelyReducibleBundle})
 end
 
 """
-    is_full_exceptional_sequence(Es::Vector{<:CompletelyReducibleBundle},
-                                  X::PartialFlagVariety) -> Bool
+    is_full_length_exceptional_sequence(Es::AbstractVector{<:Bundle}) -> Union{Bool,Missing}
 
-Check whether `Es` is a **full exceptional sequence** on `X`.
+Check whether `Es` is an exceptional sequence that has the length of a full
+one on the variety ``X`` on which the bundles live. A full exceptional sequence
+exists only if ``X`` is Hodge–Tate (see [`is_hodge_tate`](@ref)), and its
+length is then the topological Euler characteristic
+``\\chi(X) = \\sum_p \\mathrm{h}^{p,p}(X)``. For ``\\mathrm{G}/\\mathrm{P}`` this
+is the number of Schubert cells, the rank of the Grothendieck group.
 
-Necessary condition used: the sequence is exceptional and its length equals
-the Euler characteristic ``\\chi(X) = \\sum_i b_{2i}`` (which for ``\\mathrm{G}/\\mathrm{P}`` equals
-the total number of Schubert cells / the number of T-fixed points).
+The test does not certify fullness in the derived category.
 
-For ``\\mathrm{G}/\\mathrm{P}``, which has only even cohomology, ``\\chi(X) = \\sum b_i``.
-
-!!! note
-    This is a necessary, not sufficient, condition for fullness.
-    It verifies the K-theoretic Grothendieck group rank (a necessary
-    numerical condition), not fullness in the derived category.
+Return `false` if the length differs from ``\\chi(X)``, if ``X`` is not
+Hodge–Tate, or if the sequence is not exceptional. Otherwise return `missing`
+if either of the last two is undecided, and `true` if both are certified. The
+bundles must live on the same variety. The sequence must not be empty, since
+an empty sequence does not determine its variety.
 
 # Examples
 ```jldoctest
@@ -207,17 +213,28 @@ julia> X = projective_space(3);
 
 julia> Es = [line_bundle(X, k) for k in 0:3];
 
-julia> is_full_exceptional_sequence(Es, X)
+julia> is_full_length_exceptional_sequence(Es)
 true
 ```
 """
-function is_full_exceptional_sequence(
-  Es::Vector{<:CompletelyReducibleBundle},
-  X::PartialFlagVariety,
-)
-  χ = euler_characteristic(X)
-  length(Es) == χ || return false
-  return is_exceptional_sequence(Es)
+function is_full_length_exceptional_sequence(Es::AbstractVector{<:Bundle})
+  isempty(Es) &&
+    throw(ArgumentError("An empty sequence does not determine its variety."))
+  X = _common_variety(Es)
+  length(Es) == euler_characteristic(X) || return false
+  # Off-diagonal Hodge numbers rule out a full exceptional sequence, and make
+  # the Euler characteristic differ from the sum of the diagonal.
+  hodge_tate = is_hodge_tate(X)
+  hodge_tate === false && return false
+  return hodge_tate & is_exceptional_sequence(Es)
+end
+
+# The variety on which all bundles of a nonempty sequence live.
+function _common_variety(Es::AbstractVector{<:Bundle})
+  X = variety(first(Es))
+  all(E -> variety(E) == X, Es) ||
+    throw(ArgumentError("An exceptional sequence requires bundles on the same variety."))
+  return X
 end
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -347,7 +364,7 @@ julia> Es = kapranov_collection(X);
 julia> length(Es)
 6
 
-julia> is_full_exceptional_sequence(Es, X)
+julia> is_full_length_exceptional_sequence(Es)
 true
 ```
 """
@@ -612,8 +629,7 @@ Return `true` if the self-Ext groups have dimensions ``(1,0,\\ldots,0)``,
 computation is inconclusive.
 """
 function is_exceptional(E::CompletelyReducibleBundle, Z::ZeroLocus)
-  H = cohomology(restrict(Z, dual(E) ⊗ E))
-  return _matches_cohomology(H.entries, 1)
+  is_exceptional(restrict(Z, E))
 end
 
 """
@@ -630,8 +646,7 @@ function is_exceptional_pair(
   F::CompletelyReducibleBundle,
   Z::ZeroLocus,
 )
-  # Ext^i(F|_Z, E|_Z) = H^i(Z, (F^∨ ⊗ E)|_Z)
-  return is_acyclic(restrict(Z, dual(F) ⊗ E))
+  is_exceptional_pair(restrict(Z, E), restrict(Z, F))
 end
 
 """
@@ -650,47 +665,28 @@ function is_strong_exceptional_pair(
   F::CompletelyReducibleBundle,
   Z::ZeroLocus,
 )
-  pair = is_exceptional_pair(E, F, Z)
-  pair === false && return false
-  return pair & _has_no_positive_exts(E, F, Z)
+  is_strong_exceptional_pair(restrict(Z, E), restrict(Z, F))
 end
 
-function _has_no_positive_exts(
-  E::CompletelyReducibleBundle,
-  F::CompletelyReducibleBundle,
-  Z::ZeroLocus,
-)
-  H = cohomology(restrict(Z, dual(E) ⊗ F))
-  return _matches_cohomology(@view(H.entries[2:end]), 0)
-end
-
-# Content-based key: the bundles determine the answer, and the defining
-# bundle (whose variety is part of its hash) determines the zero locus.
-_sequence_status_key(Es::Vector{<:CompletelyReducibleBundle}, Z::ZeroLocus) = (
-  collect(CompletelyReducibleBundle, Es), defining_bundle(Z)
-)
-
-function _exceptional_sequence_status(
-  Es::Vector{<:CompletelyReducibleBundle},
-  Z::ZeroLocus,
-)
-  get!(_SEQUENCE_STATUS_CACHE, _sequence_status_key(Es, Z)) do
-    _exceptional_sequence_status_uncached(Es, Z)
+function _exceptional_sequence_status(Es::AbstractVector{<:Bundle})
+  isempty(Es) || _common_variety(Es)
+  # The key includes each bundle and its variety. Copy the vector so
+  # reordering the caller's collection cannot mutate a stored cache key.
+  key = collect(Bundle, Es)
+  get!(_SEQUENCE_STATUS_CACHE, key) do
+    _exceptional_sequence_status_uncached(key)
   end
 end
 
-function _exceptional_sequence_status_uncached(
-  Es::Vector{<:CompletelyReducibleBundle},
-  Z::ZeroLocus,
-)
-  objects = all(is_exceptional(E, Z) for E in Es)
+function _exceptional_sequence_status_uncached(Es::Vector{Bundle})
+  objects = all(is_exceptional, Es)
   objects === false && return (false, false)
 
   pairs = ((Es[i], Es[j]) for i in eachindex(Es) for j in (i + 1):length(Es))
-  exceptional = objects & all(is_exceptional_pair(E, F, Z) for (E, F) in pairs)
+  exceptional = objects & all(is_exceptional_pair(E, F) for (E, F) in pairs)
   exceptional === false && return (false, false)
 
-  strong = exceptional & all(_has_no_positive_exts(E, F, Z) for (E, F) in pairs)
+  strong = exceptional & all(_has_no_positive_exts(E, F) for (E, F) in pairs)
   return (exceptional, strong)
 end
 
@@ -706,7 +702,7 @@ function is_exceptional_sequence(
   Es::Vector{<:CompletelyReducibleBundle},
   Z::ZeroLocus,
 )
-  first(_exceptional_sequence_status(Es, Z))
+  is_exceptional_sequence(ZeroLocusBundle[restrict(Z, E) for E in Es])
 end
 
 """
@@ -721,5 +717,43 @@ function is_strong_exceptional_sequence(
   Es::Vector{<:CompletelyReducibleBundle},
   Z::ZeroLocus,
 )
-  last(_exceptional_sequence_status(Es, Z))
+  is_strong_exceptional_sequence(ZeroLocusBundle[restrict(Z, E) for E in Es])
+end
+
+"""
+    is_exceptional_sequence(Es::AbstractVector{<:Bundle}) -> Union{Bool,Missing}
+
+Check whether bundles on one variety form an exceptional sequence. They may be
+filtered bundles or bundles already defined on a zero locus. All bundles must
+live on the same variety; restrict ambient bundles explicitly with
+[`restrict`](@ref).
+
+Return `false` if an object or pair fails its test. Otherwise return `missing`
+if any test is undecided and `true` if all tests succeed.
+The empty sequence is exceptional.
+
+# Examples
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> Z = zero_locus(line_bundle(projective_space(4), 3));
+
+julia> is_exceptional_sequence([structure_sheaf(Z), line_bundle(Z, 1)])
+true
+```
+"""
+function is_exceptional_sequence(Es::AbstractVector{<:Bundle})
+  first(_exceptional_sequence_status(Es))
+end
+
+"""
+    is_strong_exceptional_sequence(Es::AbstractVector{<:Bundle}) -> Union{Bool,Missing}
+
+Check whether bundles on one variety form a strong exceptional sequence.
+In addition to exceptionality, all forward higher Ext groups must vanish.
+A nonzero higher Ext group rules out strong exceptionality even when another
+test returns `missing`. The empty sequence is strong exceptional.
+"""
+function is_strong_exceptional_sequence(Es::AbstractVector{<:Bundle})
+  last(_exceptional_sequence_status(Es))
 end
