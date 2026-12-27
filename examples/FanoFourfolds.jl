@@ -93,7 +93,7 @@ const BATCH_SIZE = parse(
       fv = Int.(f)
       n = fv[end]
       ks = fv[1:(end - 1)]
-      push!(factor_types, TypeA{n - 1})
+      push!(factor_types, TypeA(n - 1))
       push!(factor_marks, ks)
     end
 
@@ -108,7 +108,7 @@ const BATCH_SIZE = parse(
     all_marks = Int[factor_marks[1]...]
 
     for i in 2:length(factor_types)
-      DT = ProductDynkinType{Tuple{DT,factor_types[i]}}
+      DT = ProductDynkinType(DT, factor_types[i])
       append!(all_marks, [m + offset for m in factor_marks[i]])
       offset += rank(factor_types[i])
     end

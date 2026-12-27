@@ -26,12 +26,12 @@ end
 PartialFlagVariety(mdt::MarkedDynkinType, name::String="") = PartialFlagVariety(name, mdt)
 
 """
-    partial_flag_variety(DT::Type{<:DynkinType}, marked, name="") -> PartialFlagVariety
+    partial_flag_variety(DT::DynkinType, marked, name="") -> PartialFlagVariety
     partial_flag_variety(s::AbstractString, marked, name="") -> PartialFlagVariety
 
 Construct the partial flag variety ``\\mathrm{G}/\\mathrm{P}_I`` with marked nodes `marked`.
 
-Pass either a Dynkin type `DT` such as `TypeA{4}` or a Dynkin-type string such
+Pass either a Dynkin type `DT` such as `TypeA(4)` or a Dynkin-type string such
 as `"A4"` or `"A2xB3"`. The marked nodes may be given as a single integer, a
 tuple, or a vector; vector input is sorted and converted to `Int`. The optional
 `name` is only used for display.
@@ -50,7 +50,7 @@ For a convenience alias, `PartialFlagVariety("A3", [2])` is equivalent to
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{4}, (2,));
+julia> X = partial_flag_variety(TypeA(4), (2,));
 
 julia> dimension(X)
 6
@@ -66,16 +66,16 @@ julia> marked_nodes(PartialFlagVariety("A3", [2]))
 ```
 """
 function partial_flag_variety(
-  ::Type{DT}, marked::Tuple, name::String=""
-) where {DT<:DynkinType}
+  DT::DynkinType, marked::Tuple, name::String=""
+)
   PartialFlagVariety(MarkedDynkinType(DT, marked), name)
 end
 
 partial_flag_variety(
-  ::Type{DT}, marked::Vector{<:Integer}, name::String=""
-) where {DT<:DynkinType} = partial_flag_variety(DT, Tuple(marked), name)
+  DT::DynkinType, marked::Vector{<:Integer}, name::String=""
+) = partial_flag_variety(DT, Tuple(marked), name)
 
-partial_flag_variety(::Type{DT}, marked::Integer, name::String="") where {DT<:DynkinType} =
+partial_flag_variety(DT::DynkinType, marked::Integer, name::String="") =
   partial_flag_variety(
     DT, (Int(marked),), name
   )
@@ -105,41 +105,13 @@ PartialFlagVariety(s::AbstractString, marked::Vector{<:Integer}) = partial_flag_
 )
 
 """
-    full_flag_variety(::Type{DT}, name="") -> PartialFlagVariety
+    full_flag_variety(DT::DynkinType, name="") -> PartialFlagVariety
 
 Construct the full flag variety ``\\mathrm{G}/\\mathrm{B}`` of type `DT`, i.e. the case where every
 simple root is marked.
 """
-function full_flag_variety(::Type{DT}, name::String="") where {DT<:DynkinType}
+function full_flag_variety(DT::DynkinType, name::String="")
   partial_flag_variety(DT, Tuple(1:rank(DT)), name)
-end
-
-"""
-    _flatten_dynkin_factors(DT::Type{<:DynkinType}) -> Vector{DataType}
-
-Flatten a simple or nested product Dynkin type into its ordered simple factors.
-"""
-function _flatten_dynkin_factors(::Type{DT}) where {DT<:SimpleDynkinType}
-  DataType[DT]
-end
-
-function _flatten_dynkin_factors(::Type{DT}) where {DT<:ProductDynkinType}
-  result = DataType[]
-  for factor in DT.parameters[1].parameters
-    append!(result, _flatten_dynkin_factors(factor))
-  end
-  result
-end
-
-"""
-    _combine_dynkin_factors(factors) -> Type{<:DynkinType}
-
-Rebuild a Dynkin type from an ordered list of simple factors.
-"""
-function _combine_dynkin_factors(factors::AbstractVector{<:DataType})
-  isempty(factors) && throw(ArgumentError("Need at least one Dynkin factor."))
-  length(factors) == 1 && return first(factors)
-  ProductDynkinType{Tuple{factors...}}
 end
 
 """
@@ -149,15 +121,13 @@ Construct the marked Dynkin type of a product ambient by concatenating the
 simple factors of each variety and shifting marked nodes by cumulative rank.
 """
 function _product_marked_dynkin_type(varieties::Vararg{PartialFlagVariety,N}) where {N}
-  factor_types = DataType[]
   marked = Int[]
   offset = 0
   for X in varieties
-    append!(factor_types, _flatten_dynkin_factors(dynkin_type(X)))
     append!(marked, (offset + m for m in marked_nodes(X)))
     offset += rank(dynkin_type(X))
   end
-  DT = _combine_dynkin_factors(factor_types)
+  DT = ProductDynkinType(dynkin_type.(varieties)...)
   MarkedDynkinType(DT, Tuple(marked))
 end
 
@@ -253,11 +223,11 @@ For `b = betti_numbers(X)`, `b[k]` is ``b_k(X)``.
 Use `parent(b)` to access the underlying ordinary one-based vector.
 """
 function betti_numbers(X::PartialFlagVariety)
-  degs_G = collect(degrees_fundamental_invariants(dynkin_type(X)))
+  degs_G = degrees_fundamental_invariants(dynkin_type(X))
   degs_L = if is_borel(marked_dynkin_type(X))
     Int[]
   else
-    collect(degrees_fundamental_invariants(levi_type(X)))
+    degrees_fundamental_invariants(levi_type(X))
   end
 
   num = foldl((p, d) -> _poly_mul(p, ones(BigInt, d)), degs_G; init=BigInt[1])
@@ -324,7 +294,7 @@ julia> using PartialFlagVarieties
 julia> is_orthogonal_grassmannian(OGr(3, 10))
 true
 
-julia> is_orthogonal_grassmannian(partial_flag_variety(TypeD{4}, (3, 4)))
+julia> is_orthogonal_grassmannian(partial_flag_variety(TypeD(4), (3, 4)))
 false
 
 julia> is_orthogonal_grassmannian(Gr(2, 5))
@@ -333,7 +303,7 @@ false
 """
 function is_orthogonal_grassmannian(X::PartialFlagVariety)
   DT = dynkin_type(X)
-  (DT <: TypeB || DT <: TypeD) || return false
+  (isfam(DT, 'B') || isfam(DT, 'D')) || return false
   length(marked_nodes(X)) == 1
 end
 
@@ -376,10 +346,10 @@ function is_projective_space(X::PartialFlagVariety)
   length(marked) != 1 && return false
   m = marked[1]
   R = rank(dynkin_type(X))
-  DT <: TypeA && return (m == 1 || m == R)
-  DT <: TypeC && return m == 1
-  DT <: TypeB && return (R == 2 && m == 2)
-  DT <: TypeD && return (R == 3 && (m == 2 || m == 3))
+  isfam(DT, 'A') && return (m == 1 || m == R)
+  isfam(DT, 'C') && return m == 1
+  isfam(DT, 'B') && return (R == 2 && m == 2)
+  isfam(DT, 'D') && return (R == 3 && (m == 2 || m == 3))
   false
 end
 
@@ -402,7 +372,7 @@ false
 """
 function is_quadric(X::PartialFlagVariety)
   DT = dynkin_type(X)
-  (DT <: TypeB || DT <: TypeD) || return false
+  (isfam(DT, 'B') || isfam(DT, 'D')) || return false
   marked_nodes(X) == (1,)
 end
 
@@ -421,16 +391,16 @@ the Cayley plane (``\\mathrm{E}_6/\\mathrm{P}_1``, ``\\mathrm{E}_6/\\mathrm{P}_6
 function is_cominuscule(X::PartialFlagVariety)
   DT = dynkin_type(X)
   marked = marked_nodes(X)
-  DT <: SimpleDynkinType || return false
+  is_simple(DT) || return false
   length(marked) != 1 && return false
   m = marked[1]
   R = rank(dynkin_type(X))
-  DT <: TypeA && return true
-  DT <: TypeB && return m == 1
-  DT <: TypeC && return m == R
-  DT <: TypeD && return (m == 1 || m == R - 1 || m == R)
-  DT <: TypeE{6} && return (m == 1 || m == 6)
-  DT <: TypeE{7} && return m == 7
+  isfam(DT, 'A') && return true
+  isfam(DT, 'B') && return m == 1
+  isfam(DT, 'C') && return m == R
+  isfam(DT, 'D') && return (m == 1 || m == R - 1 || m == R)
+  DT == TypeE(6) && return (m == 1 || m == 6)
+  DT == TypeE(7) && return m == 7
   false
 end
 
@@ -447,16 +417,16 @@ differ for types B and C.
 function is_minuscule(X::PartialFlagVariety)
   DT = dynkin_type(X)
   marked = marked_nodes(X)
-  DT <: SimpleDynkinType || return false
+  is_simple(DT) || return false
   length(marked) != 1 && return false
   m = marked[1]
   R = rank(dynkin_type(X))
-  DT <: TypeA && return true
-  DT <: TypeB && return m == R
-  DT <: TypeC && return m == 1
-  DT <: TypeD && return (m == 1 || m == R - 1 || m == R)
-  DT <: TypeE{6} && return (m == 1 || m == 6)
-  DT <: TypeE{7} && return m == 7
+  isfam(DT, 'A') && return true
+  isfam(DT, 'B') && return m == R
+  isfam(DT, 'C') && return m == 1
+  isfam(DT, 'D') && return (m == 1 || m == R - 1 || m == R)
+  DT == TypeE(6) && return (m == 1 || m == 6)
+  DT == TypeE(7) && return m == 7
   false
 end
 
@@ -471,20 +441,20 @@ function is_adjoint(X::PartialFlagVariety)
   DT = dynkin_type(X)
   marked = marked_nodes(X)
   R = rank(dynkin_type(X))
-  DT <: SimpleDynkinType || return false
-  if DT <: TypeA
+  is_simple(DT) || return false
+  if isfam(DT, 'A')
     return length(marked) == 2 && marked == (1, R)
   end
   length(marked) != 1 && return false
   m = marked[1]
-  DT <: TypeB && return m == 2
-  DT <: TypeC && return m == 1
-  DT <: TypeD && R >= 4 && return m == 2
-  DT <: TypeE{6} && return m == 2
-  DT <: TypeE{7} && return m == 1
-  DT <: TypeE{8} && return m == 8
-  DT <: TypeF4 && return m == 1
-  DT <: TypeG2 && return m == 2
+  isfam(DT, 'B') && return m == 2
+  isfam(DT, 'C') && return m == 1
+  isfam(DT, 'D') && R >= 4 && return m == 2
+  DT == TypeE(6) && return m == 2
+  DT == TypeE(7) && return m == 1
+  DT == TypeE(8) && return m == 8
+  DT == TypeF4 && return m == 1
+  DT == TypeG2 && return m == 2
   false
 end
 
@@ -521,20 +491,20 @@ function is_coadjoint(X::PartialFlagVariety)
   DT = dynkin_type(X)
   marked = marked_nodes(X)
   R = rank(dynkin_type(X))
-  DT <: SimpleDynkinType || return false
-  if DT <: TypeA
+  is_simple(DT) || return false
+  if isfam(DT, 'A')
     return length(marked) == 2 && marked == (1, R)
   end
   length(marked) != 1 && return false
   m = marked[1]
-  DT <: TypeB && return m == 1
-  DT <: TypeC && return m == 2
-  DT <: TypeD && R >= 4 && return m == 2
-  DT <: TypeE{6} && return m == 2
-  DT <: TypeE{7} && return m == 1
-  DT <: TypeE{8} && return m == 8
-  DT <: TypeF4 && return m == 4
-  DT <: TypeG2 && return m == 1
+  isfam(DT, 'B') && return m == 1
+  isfam(DT, 'C') && return m == 2
+  isfam(DT, 'D') && R >= 4 && return m == 2
+  DT == TypeE(6) && return m == 2
+  DT == TypeE(7) && return m == 1
+  DT == TypeE(8) && return m == 8
+  DT == TypeF4 && return m == 4
+  DT == TypeG2 && return m == 1
   false
 end
 
@@ -559,7 +529,7 @@ function anticanonical_degrees(X::PartialFlagVariety)
   marked = marked_nodes(X)
   unmarked = unmarked_nodes(X)
   n = length(unmarked)
-  C = Semisimple._cartan_matrix_data(DT)
+  C = cartan_matrix(DT)
 
   if n == 0
     return fill(2, length(marked))

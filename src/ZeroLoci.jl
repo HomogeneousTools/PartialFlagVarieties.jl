@@ -878,7 +878,7 @@ function fano_index(Z::ZeroLocus)
   )
   m = marked[1]
   det_E = det(Z.defining_bundle)
-  deg_det = p_dominant_weight(only(components(det_E))).vec[m]
+  deg_det = p_dominant_weight(only(components(det_E)))[m]
   fano_index(Z.ambient) - deg_det
 end
 

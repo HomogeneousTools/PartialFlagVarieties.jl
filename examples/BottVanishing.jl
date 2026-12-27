@@ -73,14 +73,14 @@ function main()
   # Type A adjoint varieties have Picard rank 2, so are excluded
   adjoint_cases = [
     ("G₂", adjoint_variety(TypeG2)),
-    ("B₃", adjoint_variety(TypeB{3})),
-    ("D₄", adjoint_variety(TypeD{4})),
-    ("B₄", adjoint_variety(TypeB{4})),
-    ("D₅", adjoint_variety(TypeD{5})),
+    ("B₃", adjoint_variety(TypeB(3))),
+    ("D₄", adjoint_variety(TypeD(4))),
+    ("B₄", adjoint_variety(TypeB(4))),
+    ("D₅", adjoint_variety(TypeD(5))),
     ("F₄", adjoint_variety(TypeF4)),
-    ("E₆", adjoint_variety(TypeE{6})),
+    ("E₆", adjoint_variety(TypeE(6))),
     # E₇ is expensive (dim 33), uncomment to run:
-    # ("E₇", adjoint_variety(TypeE{7})),
+    # ("E₇", adjoint_variety(TypeE(7))),
     # E₈ is infeasible: ∧^p of a rank-56 bundle
   ]
 
@@ -127,8 +127,8 @@ function main()
   println()
 
   coadjoint_cases = [
-    ("C₃", coadjoint_variety(TypeC{3})),
-    ("C₄", coadjoint_variety(TypeC{4})),
+    ("C₃", coadjoint_variety(TypeC(3))),
+    ("C₄", coadjoint_variety(TypeC(4))),
     ("F₄", coadjoint_variety(TypeF4)),
   ]
 

@@ -78,22 +78,15 @@ end
 
 _trivial_semisimple_weight(mdt::MarkedDynkinType) = _mdt_data(mdt).levi_zero_weight
 
-# The coordinates of a weight as a vector, and the weight of the type of
-# `prototype` with given coordinates. The fields that hold weights are abstractly
-# typed: each of these is one dispatch, after which the rank is static.
-_coordinates(w::WeightLatticeElem{DT,R}) where {DT,R} = Vector{Int}(coefficients(w))
-_weight_like(::WeightLatticeElem{DT,R}, coordinates::Vector{Int}) where {DT,R} =
-  WeightLatticeElem{DT,R}(SVector{R,Int}(coordinates))
-
 function IrrepLevi(mdt::MarkedDynkinType, λ::WeightLatticeElem)
   data = _mdt_data(mdt)
-  λ_ivec = _coordinates(λ)
+  λ_ivec = coefficients(λ)
   central = data.central_matrix * λ_ivec
 
   semisimple = if data.levi === nothing
     data.levi_zero_weight
   else
-    _weight_like(data.levi_zero_weight, λ_ivec[data.levi_nodes])
+    WeightLatticeElem(data.levi, λ_ivec[data.levi_nodes])
   end
 
   IrrepLevi(mdt, λ, central, semisimple, λ_ivec)
@@ -111,12 +104,12 @@ function IrrepLevi(
 
   coordinates = data.ambient_from_central * central
   if !isempty(data.levi_nodes)
-    coordinates .+= data.ambient_from_semisimple * _coordinates(semisimple)
+    coordinates .+= data.ambient_from_semisimple * coefficients(semisimple)
   end
   coordinates .÷= data.ambient_denominator
 
   IrrepLevi(
-    mdt, _weight_like(data.zero_weight, coordinates), Vector{Int}(central), semisimple,
+    mdt, WeightLatticeElem(dynkin_type(mdt), coordinates), Vector{Int}(central), semisimple,
     coordinates,
   )
 end
@@ -178,7 +171,7 @@ directly rather than asking [`degree(::IrrepLevi)`](@ref) for a number, which wo
 run the Weyl dimension formula only to learn the answer is nonzero.
 
 The full flag variety needs no special case: there the semisimple part is the
-zero weight of the `TypeA{1}` stand-in, which is dominant.
+zero weight of the `TypeA(1)` stand-in, which is dominant.
 """
 is_p_dominant(rep::IrrepLevi) = is_dominant(semisimple_part(rep))
 
@@ -209,22 +202,6 @@ function _tensor_product_terms(a::IrrepLevi, b::IrrepLevi)
     _tensor_product_terms_uncached(a, b)
   end
 end
-
-# The following wrappers deliberately @nospecialize on the rank-parametric
-# WeightLatticeElem{DT,R}: they keep the callers from being recompiled once
-# per ambient rank (same latency pattern as in Cohomology.jl).
-_dual_semisimple_generic(@nospecialize(ss::WeightLatticeElem)) = dual(ss)
-_tensor_product_character_generic(
-  @nospecialize(a::WeightLatticeElem), @nospecialize(b::WeightLatticeElem)
-) = tensor_product(a, b)
-_exterior_power_character_generic(@nospecialize(ss::WeightLatticeElem), k::Int) =
-  exterior_power(
-    ss, k
-  )
-_symmetric_power_character_generic(@nospecialize(ss::WeightLatticeElem), k::Int) =
-  symmetric_power(
-    ss, k
-  )
 
 """
     tensor_product(a::IrrepLevi, b::IrrepLevi) -> Vector{IrrepLevi}
@@ -263,7 +240,7 @@ function _tensor_product_terms_uncached(a::IrrepLevi, b::IrrepLevi)
     return Pair{IrrepLevi,Int}[IrrepLevi(mdt, new_central, ss_a) => 1]
   end
 
-  χ = _tensor_product_character_generic(ss_a, ss_b)
+  χ = tensor_product(ss_a, ss_b)
   Pair{IrrepLevi,Int}[IrrepLevi(mdt, new_central, hw) => Int(mult) for (hw, mult) in χ]
 end
 
@@ -279,7 +256,7 @@ function dual(rep::IrrepLevi)
   if is_borel(mdt) || iszero(ss)
     return IrrepLevi(mdt, new_central, ss)
   end
-  IrrepLevi(mdt, new_central, _dual_semisimple_generic(ss))
+  IrrepLevi(mdt, new_central, dual(ss))
 end
 
 """
@@ -308,7 +285,7 @@ function exterior_power(rep::IrrepLevi, k::Integer)
   dim_ss = Int(degree(ss))
   k > dim_ss && return IrrepLevi[]
 
-  χ = _exterior_power_character_generic(ss, k)
+  χ = exterior_power(ss, k)
   IrrepLevi[IrrepLevi(mdt, new_central, hw) for (hw, mult) in χ for _ in 1:mult]
 end
 
@@ -334,7 +311,7 @@ function symmetric_power(rep::IrrepLevi, k::Integer)
     return [IrrepLevi(mdt, new_central, ss)]
   end
 
-  χ = _symmetric_power_character_generic(ss, k)
+  χ = symmetric_power(ss, k)
   IrrepLevi[IrrepLevi(mdt, new_central, hw) for (hw, mult) in χ for _ in 1:mult]
 end
 
@@ -349,10 +326,9 @@ function IrrepLevi(mdt::MarkedDynkinType, coeffs::AbstractVector{<:Integer})
   IrrepLevi(mdt, WeightLatticeElem(dynkin_type(mdt), Vector{Int}(coeffs)))
 end
 
-# Weights of one type are equal exactly when they are identical, and `===` on the
-# abstractly typed field needs no dispatch.
+# The stored hashes settle most comparisons before the weights are read.
 Base.:(==)(a::IrrepLevi, b::IrrepLevi) =
-  a.hash == b.hash && a.λ === b.λ && marked_dynkin_type(a) == marked_dynkin_type(b)
+  a.hash == b.hash && a.λ == b.λ && marked_dynkin_type(a) == marked_dynkin_type(b)
 
 # Equal representations have equal weights; the variety is hashed once per bundle.
 Base.hash(a::IrrepLevi, h::UInt) = hash(a.hash, h)

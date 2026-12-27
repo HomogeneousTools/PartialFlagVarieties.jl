@@ -111,7 +111,7 @@ function universal_quotient_bundle(X::PartialFlagVariety)
   )
 
   DT = dynkin_type(X)
-  DT <: TypeA && return CompletelyReducibleBundle(X, fundamental_weight(DT, rank(DT)))
+  isfam(DT, 'A') && return CompletelyReducibleBundle(X, fundamental_weight(DT, rank(DT)))
 
   # 0 → U → U^⟂ → R → 0, so Q ≅ dual(U^⟂) (Frassineti–Manivel, arXiv:2605.28712, §1).
   # In Lagrangian / spinor cases R = 0 and U^⟂ = U.
@@ -198,7 +198,7 @@ function residual_bundle(X::PartialFlagVariety)
     ),
   )
   DT = dynkin_type(X)
-  DT <: TypeA &&
+  isfam(DT, 'A') &&
     throw(ArgumentError("type A has no well-defined residual bundle"))
 
   marked = marked_nodes(X)[1]
@@ -209,7 +209,7 @@ function residual_bundle(X::PartialFlagVariety)
   )
 
   # Weight formulas: Frassineti–Manivel, arXiv:2605.28712, §1.
-  if DT <: TypeB
+  if isfam(DT, 'B')
     if marked == R
       ω = WeightLatticeElem(DT)
     elseif marked == R - 1
@@ -217,13 +217,13 @@ function residual_bundle(X::PartialFlagVariety)
     else
       ω = fundamental_weight(DT, marked + 1) - fundamental_weight(DT, marked)
     end
-  elseif DT <: TypeC
+  elseif isfam(DT, 'C')
     if marked == R
       return zero_bundle(X)
     else
       ω = fundamental_weight(DT, marked + 1) - fundamental_weight(DT, marked)
     end
-  elseif DT <: TypeD
+  elseif isfam(DT, 'D')
     if marked in (R, R - 1)
       return zero_bundle(X)
     elseif marked == R - 2
@@ -326,7 +326,7 @@ julia> degree(cohomology(spinor_bundle(X); characters=true)[0])  # spin represen
 function spinor_bundle(X::PartialFlagVariety)
   _check_spinor_domain(X)
   DT = dynkin_type(X)
-  DT <: TypeB || throw(
+  isfam(DT, 'B') || throw(
     ArgumentError(
       "spinor_bundle(X) is only defined for type B (a single spinor bundle); " *
       "type D has two half-spinors — use spinor_bundle(X, :plus) or spinor_bundle(X, :minus)",
@@ -339,7 +339,7 @@ end
 function spinor_bundle(X::PartialFlagVariety, half::Symbol)
   _check_spinor_domain(X)
   DT = dynkin_type(X)
-  DT <: TypeD || throw(
+  isfam(DT, 'D') || throw(
     ArgumentError(
       "spinor_bundle(X, half) is only defined for type D (two half-spinors); " *
       "type B has a single spinor bundle — use spinor_bundle(X)",
@@ -359,7 +359,7 @@ end
 function _check_spinor_domain(X::PartialFlagVariety)
   is_orthogonal_grassmannian(X) && return nothing
   DT = dynkin_type(X)
-  if DT <: TypeD
+  if isfam(DT, 'D')
     marked = marked_nodes(X)
     R = rank(DT)
     length(marked) == 2 && Set(marked) == Set((R - 1, R)) && return nothing
@@ -479,10 +479,10 @@ function tautological_bundles(X::PartialFlagVariety)
   DT = dynkin_type(X)
   marked = marked_nodes(X)
 
-  if DT <: TypeA
+  if isfam(DT, 'A')
     return _tautological_pieces_typeA(X, DT, marked)
   end
-  DT <: Union{TypeB,TypeC,TypeD} || throw(
+  (is_simple(DT) && _simple_dynkin_family(DT) in ('B', 'C', 'D')) || throw(
     ArgumentError("tautological_bundles not implemented for $(DT) partial flag varieties")
   )
 
@@ -529,7 +529,7 @@ function _tautological_pieces_isotropic(X, DT, marked)
     # giving rank n - m_{i-1} — matching U_{n-1} = max isotropic of dim n in
     # the "minus" spinor family (Manivel, SIGMA 5 (2009) 078). At m = n the
     # type-A formula already produces ω_{n-1} - ω_n = -L_n.
-    ω = if DT <: TypeD && m == R - 1
+    ω = if isfam(DT, 'D') && m == R - 1
       fundamental_weight(DT, R) - fundamental_weight(DT, R - 1)
     else
       fundamental_weight(DT, m - 1) - fundamental_weight(DT, m)
@@ -602,7 +602,7 @@ julia> rank.(universal_subbundles(OGr(3, 9)))  # [U, U^⊥]
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeD{4}, (1, 3));  # last marked at the spinor node
+julia> X = partial_flag_variety(TypeD(4), (1, 3));  # last marked at the spinor node
 
 julia> rank.(universal_subbundles(X))
 2-element Vector{Int64}:
@@ -615,7 +615,7 @@ function universal_subbundles(X::PartialFlagVariety)
     ArgumentError("exceptional types do not have well-defined universal subbundles")
   )
   DT = dynkin_type(X)
-  DT <: Union{TypeA,TypeB,TypeC,TypeD} || throw(
+  (is_simple(DT) && _simple_dynkin_family(DT) in ('A', 'B', 'C', 'D')) || throw(
     ArgumentError("universal_subbundles not implemented for $(DT) partial flag varieties")
   )
   bundles = Vector{Bundle}()

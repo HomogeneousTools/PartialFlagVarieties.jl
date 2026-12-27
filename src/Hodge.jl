@@ -146,7 +146,7 @@ for ambient varieties of Picard rank greater than 1.
 ```jldoctest
 julia> using PartialFlagVarieties
 
-julia> X = partial_flag_variety(TypeA{3}, (1, 3));
+julia> X = partial_flag_variety(TypeA(3), (1, 3));
 
 julia> twisted_hodge_numbers(X, [1, 1])[0, 0]
 15

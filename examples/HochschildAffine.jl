@@ -161,32 +161,32 @@ function _enumerate_cases(; include_e8::Bool=false, max_rank::Int=8)
 
   for r in 2:max_rank
     for k in 1:r
-      push!(cases, ("A$r", k, TypeA{r}))
+      push!(cases, ("A$r", k, TypeA(r)))
     end
   end
   for r in 2:max_rank
     for k in 1:r
-      push!(cases, ("B$r", k, TypeB{r}))
+      push!(cases, ("B$r", k, TypeB(r)))
     end
   end
   for r in 2:max_rank
     for k in 1:r
-      push!(cases, ("C$r", k, TypeC{r}))
+      push!(cases, ("C$r", k, TypeC(r)))
     end
   end
   for r in 4:max_rank
     for k in 1:r
-      push!(cases, ("D$r", k, TypeD{r}))
+      push!(cases, ("D$r", k, TypeD(r)))
     end
   end
   for r in 6:min(7, max_rank)
     for k in 1:r
-      push!(cases, ("E$r", k, TypeE{r}))
+      push!(cases, ("E$r", k, TypeE(r)))
     end
   end
   if include_e8 && max_rank >= 8
     for k in 1:8
-      push!(cases, ("E8", k, TypeE{8}))
+      push!(cases, ("E8", k, TypeE(8)))
     end
   end
   if max_rank >= 4

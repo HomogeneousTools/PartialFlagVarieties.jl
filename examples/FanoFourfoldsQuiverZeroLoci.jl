@@ -456,11 +456,11 @@ Build a `PartialFlagVariety` from Grassmannian factors `[[k₁,n₁], [k₂,n₂
 function build_ambient(factors::Vector{Vector{Int}})
   length(factors) >= 1 || error("At least one Grassmannian factor required")
 
-  factor_types = DataType[]
+  factor_types = DynkinType[]
   factor_marks = Vector{Int}[]
   for (k, n) in factors
     1 <= k < n || error("Invalid Grassmannian Gr($k, $n)")
-    push!(factor_types, TypeA{n - 1})
+    push!(factor_types, TypeA(n - 1))
     push!(factor_marks, [k])
   end
 
@@ -473,7 +473,7 @@ function build_ambient(factors::Vector{Vector{Int}})
   marked = Int[factor_marks[1]...]
 
   for i in 2:length(factor_types)
-    DT = ProductDynkinType{Tuple{DT,factor_types[i]}}
+    DT = ProductDynkinType(DT, factor_types[i])
     append!(marked, [m + offset for m in factor_marks[i]])
     offset += rank(factor_types[i])
   end

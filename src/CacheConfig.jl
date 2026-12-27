@@ -102,7 +102,7 @@ function clear_caches!()
   empty!(_TENSOR_PRODUCT_CACHE)
   empty!(_BWB_PAIR_CACHE)
   empty!(_BWB_WEIGHT_CACHE)
-  Semisimple.clear_all_caches!()
+  Semisimple.clear_caches!()
   nothing
 end
 

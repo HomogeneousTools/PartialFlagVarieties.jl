@@ -34,7 +34,7 @@ using Printf
 
 S₊(X) = _is_typeD(X) ? spinor_bundle(X, :minus) : spinor_bundle(X)
 S₋(X) = _is_typeD(X) ? spinor_bundle(X, :plus) : spinor_bundle(X)
-_is_typeD(X) = dynkin_type(marked_dynkin_type(X)) <: TypeD
+_is_typeD(X) = PartialFlagVarieties.isfam(dynkin_type(marked_dynkin_type(X)), 'D')
 
 # ───────────────────────────────────────────────────────────────────────────────
 #  Ambient varieties the codebase's `OGr` does not cover
@@ -46,9 +46,9 @@ _is_typeD(X) = dynkin_type(marked_dynkin_type(X)) <: TypeD
 #  `OGr(n, 2n)` returns D_n/P_n = OGr(n, 2n)₊; the dual component is D_n/P_{n-1}.
 # ───────────────────────────────────────────────────────────────────────────────
 
-OGr3_8() = partial_flag_variety(TypeD{4}, (3, 4), "OGr(3, 8)")
+OGr3_8() = partial_flag_variety(TypeD(4), (3, 4), "OGr(3, 8)")
 OGr_minus(n::Integer) =
-  partial_flag_variety(TypeD{Int(n)}, (Int(n) - 1,), "OGr($n, $(2n))_-")
+  partial_flag_variety(TypeD(Int(n)), (Int(n) - 1,), "OGr($n, $(2n))_-")
 
 # ───────────────────────────────────────────────────────────────────────────────
 #  Table 2
