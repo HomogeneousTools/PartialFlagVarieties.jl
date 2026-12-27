@@ -131,7 +131,7 @@ function get_candidate_bundles(X::PartialFlagVariety; max_rank::Int=0)
   end
 
   # Remove duplicates
-  unique!(c -> c[1].components, candidates)
+  unique!(c -> components(c[1]), candidates)
 
   candidates
 end
@@ -194,7 +194,7 @@ function search_cy3(X::PartialFlagVariety, name::String, results::Vector{CY3Resu
     end
 
     # Build bundle description from summands
-    desc = join([string(s) for s in E.components], " ⊕ ")
+    desc = join([string(s) for s in components(E)], " ⊕ ")
 
     push!(results, CY3Result(name, d, desc, Int(rank(E)), chi_O, h11, h21))
   end

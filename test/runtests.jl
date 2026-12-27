@@ -725,6 +725,55 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test_throws ArgumentError picard_degrees(tangent_bundle(P3))
   end
 
+  @testset "Global generation" begin
+    for X in (projective_space(3), Gr(2, 5), OGr(2, 7), SGr(2, 6),
+      cayley_plane(), partial_flag_variety(TypeG2, 1))
+      @test is_globally_generated(structure_sheaf(X))
+      @test is_globally_generated(zero_bundle(X))
+      @test is_globally_generated(anticanonical_bundle(X))
+      @test !is_globally_generated(canonical_bundle(X))
+    end
+
+    X = Gr(2, 5)
+    U, Q = universal_subbundle(X), universal_quotient_bundle(X)
+    @test !is_globally_generated(U)
+    @test is_globally_generated(dual(U))
+    @test is_globally_generated(Q)
+    @test is_globally_generated(symmetric_power(dual(U), 2))
+    @test is_globally_generated(direct_sum(dual(U), Q))
+    @test !is_globally_generated(direct_sum(dual(U), U))
+    @test !is_globally_generated(direct_sum(zero_bundle(X), U))
+
+    F = flag_variety(4, [1, 3])
+    @test is_globally_generated(line_bundle(F, [0, 1]))
+    @test !is_globally_generated(line_bundle(F, [1, -1]))
+    @test is_globally_generated(line_bundle(F, [0, 0]))
+
+    Y = projective_space(2)
+    @test is_globally_generated(external_tensor_product(dual(U), line_bundle(Y, 1)))
+    @test !is_globally_generated(external_tensor_product(dual(U), line_bundle(Y, -1)))
+
+    E = symmetric_power(dual(U), 2)
+    @test zero_locus(E; check_global_generation=true) == zero_locus(E)
+    @test_throws ArgumentError zero_locus(U; check_global_generation=true)
+    @test defining_bundle(zero_locus(U)) == U
+    @test defining_bundle(zero_locus(U; check_global_generation=false)) == U
+
+    # A filtered bundle is decided by its graded pieces where possible.
+    P = projective_space(1)
+    O0, O1, Om1 = structure_sheaf(P), line_bundle(P, 1), line_bundle(P, -1)
+    @test is_globally_generated(FilteredBundle(P, [O0, O1])) === true
+    @test is_globally_generated(FilteredBundle(P, [O1, Om1])) === false
+    @test is_globally_generated(FilteredBundle(P, CompletelyReducibleBundle[])) === true
+    # The pieces O(-1), O(1) carry the Euler sequence, with middle term O²,
+    # and the split extension, which is not globally generated.
+    @test is_globally_generated(FilteredBundle(P, [Om1, O1])) === missing
+    # A tangent bundle is globally generated. On SGr(2, 6) its bottom piece is
+    # not, so there the pieces cannot tell.
+    @test is_globally_generated(filtered_tangent_bundle(X)) === true
+    @test is_globally_generated(filtered_tangent_bundle(SGr(2, 6))) === missing
+  end
+
   @testset "det(tangent_bundle) == anticanonical_bundle" begin
     det_tangent_is_anticanonical(X) =
       det(tangent_bundle(X)) == anticanonical_bundle(X)
@@ -2835,6 +2884,47 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test all(is_determined(x) && x.constant == 0 for x in h)
   end
 
+  @testset "ZeroLocus: products with an empty zero locus" begin
+    P = projective_space(1)
+    for n in 1:2
+      X = P * projective_space(n)
+
+      # A nonzero constant section has no zeros. Dropping its summand
+      # would recover the entire ambient product.
+      Z = zero_locus(structure_sheaf(X))
+      @test factors(Z) == [Z]
+      @test euler_characteristic(Z) == 0
+      @test all(is_zero_expr, hodge_numbers(Z))
+
+      # The rank-zero bundle has no equations and cuts out all of X.
+      @test euler_characteristic(zero_locus(zero_bundle(X))) == 2 * (n + 1)
+    end
+
+    # A trivial summand still forces emptiness alongside other equations.
+    X = P * P * P
+    Z = zero_locus(structure_sheaf(X) + line_bundle(X, [1, 1, 0]))
+    @test euler_characteristic(Z) == 0
+
+    # A plane containing v and contained in ker(f) cannot exist if f(v) ≠ 0.
+    # This empty factor has expected dimension zero and no trivial summand.
+    G = Gr(2, 4)
+    W = zero_locus(dual(universal_subbundle(G)) + universal_quotient_bundle(G))
+    @test dimension(W) == 0
+    @test euler_characteristic(W) == 0
+    Y = zero_locus(zero_bundle(P))
+    Z = product(Y, W, Y)
+    @test n_factors(Z) == 3
+    @test euler_characteristic(Z) == 0
+    @test all(is_zero_expr, hodge_numbers(Z))
+
+    # Only a single point can be omitted from a product.
+    for (m, count) in ((1, 2), (2, 3))
+      Z = product(Y, zero_locus(line_bundle(P, m)), Y)
+      @test n_factors(Z) == count
+      @test euler_characteristic(Z) == 4m
+    end
+  end
+
   @testset "ZeroLocus: product decomposition and Künneth invariants" begin
     W = zero_locus(line_bundle(projective_space(4), 3))    # cubic 3-fold: h^{1,1}=1, h^{2,1}=5
     P1 = zero_locus(zero_bundle(projective_space(1)))       # P^1
@@ -3007,20 +3097,20 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     X = projective_space(4)
     Es = beilinson_collection(X)
     @test length(Es) == 5
-    @test is_full_exceptional_sequence(Es, X)
+    @test is_full_length_exceptional_sequence(Es)
     @test is_strong_exceptional_sequence(Es)
     # dual Beilinson
     Ed = beilinson_collection_dual(X)
     @test length(Ed) == 5
-    @test is_full_exceptional_sequence(Ed, X)
+    @test is_full_length_exceptional_sequence(Ed)
     @test is_strong_exceptional_sequence(Ed)
   end
 
   @testset "Beilinson collection: type-A only" begin
     # The dual presentation Aₙ/Pₙ is still type A and must work.
     Xdual = Gr(3, 4)   # = dual ℙ³
-    @test is_full_exceptional_sequence(beilinson_collection(Xdual), Xdual)
-    @test is_full_exceptional_sequence(beilinson_collection_dual(Xdual), Xdual)
+    @test is_full_length_exceptional_sequence(beilinson_collection(Xdual))
+    @test is_full_length_exceptional_sequence(beilinson_collection_dual(Xdual))
 
     # Beilinson is type-A only: the non-type-A models of ℙⁿ recognised by
     # is_projective_space must be rejected (their homogeneous bundles do not
@@ -3038,18 +3128,18 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     Q3 = quadric(3)   # B_2/P_1
     Es3 = kapranov_collection(Q3)
     @test length(Es3) == 4   # = chi(Q^3)
-    @test is_full_exceptional_sequence(Es3, Q3)
+    @test is_full_length_exceptional_sequence(Es3)
 
     Q5 = quadric(5)   # B_3/P_1
     Es5 = kapranov_collection(Q5)
     @test length(Es5) == 6   # = chi(Q^5)
-    @test is_full_exceptional_sequence(Es5, Q5)
+    @test is_full_length_exceptional_sequence(Es5)
 
     # Even quadrics Q^{2m}: D_m/P_1, collection has n+2 elements
     Q4 = quadric(4)   # D_3/P_1
     Es4 = kapranov_collection(Q4)
     @test length(Es4) == 6   # = chi(Q^4)
-    @test is_full_exceptional_sequence(Es4, Q4)
+    @test is_full_length_exceptional_sequence(Es4)
   end
 
   @testset "schur_functor ranks on Gr(2,4)" begin
@@ -3079,7 +3169,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     X = Gr(2, 4)
     Es = kapranov_bundles_grassmannian(X)
     @test length(Es) == euler_characteristic(X)
-    @test is_full_exceptional_sequence(Es, X)
+    @test is_full_length_exceptional_sequence(Es)
     @test is_strong_exceptional_sequence(Es)
   end
 
@@ -3087,7 +3177,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     X = Gr(2, 5)
     Es = kapranov_bundles_grassmannian(X)
     @test length(Es) == euler_characteristic(X)   # = 10
-    @test is_full_exceptional_sequence(Es, X)
+    @test is_full_length_exceptional_sequence(Es)
     @test is_strong_exceptional_sequence(Es)
   end
 
@@ -3095,7 +3185,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     X = Gr(3, 6)
     Es = kapranov_bundles_grassmannian(X)
     @test length(Es) == euler_characteristic(X)   # = 20
-    @test is_full_exceptional_sequence(Es, X)
+    @test is_full_length_exceptional_sequence(Es)
     @test is_strong_exceptional_sequence(Es)
   end
 
@@ -3106,6 +3196,212 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test is_exceptional(structure_sheaf(X), Z)
     @test is_exceptional(line_bundle(X, 1), Z)
     @test is_exceptional_pair(structure_sheaf(X), line_bundle(X, 1), Z)
+  end
+
+  @testset "Exceptionality for bundles on a zero locus" begin
+    P4 = projective_space(4)
+    Z = zero_locus(line_bundle(P4, 3))
+    O0, O1 = structure_sheaf(Z), line_bundle(Z, 1)
+    @test is_exceptional(O0)
+    @test is_exceptional(O1)
+    @test !is_exceptional(O0 ⊕ O0)
+    @test !is_exceptional(zero_bundle(Z))
+    @test is_exceptional_pair(O0, O1)
+    @test !is_exceptional_pair(O1, O0)
+    @test is_strong_exceptional_pair(O0, O1)
+    @test !is_strong_exceptional_pair(O1, O0)
+    @test is_exceptional_sequence([O0, O1])
+    @test is_strong_exceptional_sequence([O0, O1])
+    @test !is_exceptional_sequence([O1, O0])
+    @test !is_strong_exceptional_sequence([O1, O0])
+    @test !is_exceptional_sequence([O0, O0])
+    @test is_exceptional_sequence(ZeroLocusBundle[])
+    @test is_strong_exceptional_sequence(ZeroLocusBundle[])
+    @test is_strong_exceptional_sequence(@view [O0, O1][1:2])
+
+    # The ambient API and the direct API certify the same cubic-threefold pair.
+    E, F = structure_sheaf(P4), line_bundle(P4, 1)
+    @test is_exceptional(E, Z) == is_exceptional(O0)
+    @test is_exceptional_pair(E, F, Z) == is_exceptional_pair(O0, O1)
+    @test is_strong_exceptional_pair(E, F, Z) == is_strong_exceptional_pair(O0, O1)
+    @test is_exceptional_sequence([E, F], Z) == is_exceptional_sequence([O0, O1])
+    @test is_strong_exceptional_sequence([E, F], Z) ==
+      is_strong_exceptional_sequence([O0, O1])
+
+    # The cache must distinguish zero loci in the same ambient variety.
+    quintic = zero_locus(line_bundle(P4, 5))
+    @test !is_exceptional(structure_sheaf(quintic))
+    @test !is_exceptional_sequence([E, F], quintic)
+    @test !is_strong_exceptional_sequence([E, F], quintic)
+    @test is_strong_exceptional_sequence([E, F], Z)
+  end
+
+  @testset "Exceptional and strong exceptional sequences differ" begin
+    # On P^1 × P^1, H^•(O(-1,2)) = 0 but h^1(O(1,-2)) = 2.
+    G = projective_space(1) * projective_space(1)
+    Z = zero_locus(zero_bundle(G))
+    O0 = structure_sheaf(Z)
+    L = restrict(Z, line_bundle(G, [1, -2]))
+    @test is_exceptional(L)
+    @test is_exceptional_pair(O0, L)
+    @test !is_strong_exceptional_pair(O0, L)
+    Es = [O0, L]
+    original = copy(Es)
+    @test is_exceptional_sequence(Es)
+    @test !is_strong_exceptional_sequence(Es)
+    @test Es == original
+
+    # Reordering the caller's vector must not mutate an existing cache key.
+    reverse!(Es)
+    @test !is_exceptional_sequence(Es)
+    @test !is_strong_exceptional_sequence(Es)
+    @test is_exceptional_sequence(original)
+    @test !is_strong_exceptional_sequence(original)
+  end
+
+  @testset "Intrinsic zero-locus bundles and symbolic self-Ext" begin
+    P3 = projective_space(3)
+    Z = zero_locus(line_bundle(P3, 1))  # a projective plane
+    @test is_exceptional(canonical_bundle(Z))
+    T = tangent_bundle(Z)
+    H = cohomology(dual(T) ⊗ T)
+    # The presentation constraints leave h^0 = 1 + x_0 and h^1 = x_0.
+    @test !is_determined(H)
+    @test H[0] - H[1] == 1
+    @test_logs begin
+      @test is_exceptional(T) === missing
+      @test is_exceptional_sequence([T]) === missing
+      @test is_strong_exceptional_sequence([T]) === missing
+    end
+    @test is_exceptional_sequence([T, T]) === false
+
+    # ⟨O, T(-1), O(1)⟩ has the length χ(ℙ²) = 3, but T stays undecided.
+    Es = [structure_sheaf(Z), twist(T, 1, -1), line_bundle(Z, 1)]
+    @test is_full_length_exceptional_sequence(Es) === missing
+    @test is_full_length_exceptional_sequence(Es[1:2]) === false
+    # The variety is read off the bundles, which must agree on it.
+    @test_throws ArgumentError is_full_length_exceptional_sequence(
+      Bundle[structure_sheaf(Z), structure_sheaf(P3)]
+    )
+    @test_throws ArgumentError is_full_length_exceptional_sequence(ZeroLocusBundle[])
+
+    # A determined obstruction: O on an elliptic curve has nonzero self-Ext^1.
+    cubic = zero_locus(line_bundle(projective_space(2), 3))
+    @test !is_exceptional(structure_sheaf(cubic))
+  end
+
+  @testset "Full length requires a diagonal Hodge diamond" begin
+    @test is_hodge_tate(Gr(2, 5)) === true
+    @test is_hodge_tate(full_flag_variety(TypeG2)) === true
+
+    # The Fano threefold cut out by a (1, 1, 2) divisor has χ = 2, the length
+    # of its exceptional pair of line bundles. But h^{1,2} = 3, so it has no
+    # full exceptional sequence at all.
+    X = projective_space(1) * projective_space(1) * projective_space(2)
+    Z = zero_locus(line_bundle(X, [1, 1, 2]))
+    Es = [restrict(Z, line_bundle(X, [-1, 0, 0])), structure_sheaf(Z)]
+    @test euler_characteristic(Z) == length(Es) == 2
+    @test hodge_numbers(Z)[1, 2] == 3
+    @test is_exceptional_sequence(Es) === true
+    @test is_full_length_exceptional_sequence(Es) === false
+    @test is_hodge_tate(Z) === false
+
+    # A plane has a diagonal Hodge diamond.
+    plane = zero_locus(line_bundle(projective_space(3), 1))
+    @test is_hodge_tate(plane) === true
+
+    # On the Fano fourfold with ZeroLocus62 label 52.4B the row of Ω¹ is
+    # (0, 2, 5 + x, x, 0): no entry is determined, but h^{1,2} is at least 5,
+    # and -χ(Ω¹) = -3 cannot be h^{1,1}.
+    V = zero_locus(
+      CompletelyReducibleBundle(
+        partial_flag_variety(TypeA{5}, (1, 2)), [[0, 0, 0, 0, 1], [0, 3, 0, 0, 0]]
+      ),
+    )
+    @test !is_determined(hodge_numbers(V)[1, 2])
+    @test !is_determined(hodge_numbers(V)[1, 3])
+    @test euler_characteristic(cotangent_bundle(V)) == 3
+    @test is_hodge_tate(V) === false
+
+    # On the Fano fourfold with ZeroLocus62 label 45.0T the computation leaves
+    # h^{1,2} symbolic and the Euler characteristics have the right signs, so
+    # the question stays open.
+    F = partial_flag_variety(TypeA{4}, (2, 3))
+    W = zero_locus(CompletelyReducibleBundle(F, [[1, 0, 0, 0], [1, 0, 1, 0]]))
+    @test !is_determined(hodge_numbers(W)[1, 2])
+    @test is_hodge_tate(W) === missing
+  end
+
+  @testset "Exceptional predicates require a common base" begin
+    P3 = projective_space(3)
+    Z = zero_locus(line_bundle(P3, 1))
+    W = zero_locus(line_bundle(P3, 2))
+    OZ, OW = structure_sheaf(Z), structure_sheaf(W)
+    @test_throws ArgumentError is_exceptional_pair(OZ, OW)
+    @test_throws ArgumentError is_strong_exceptional_pair(OZ, OW)
+    @test_throws ArgumentError is_exceptional_pair(structure_sheaf(P3), OZ)
+    @test_throws ArgumentError is_strong_exceptional_pair(OZ, structure_sheaf(P3))
+    @test_throws ArgumentError is_exceptional_sequence([OZ, OW])
+    # Validate the base even when an earlier object is already nonexceptional.
+    @test_throws ArgumentError is_strong_exceptional_sequence([OZ ⊕ OZ, OW])
+  end
+
+  @testset "Exceptionality for filtered bundles" begin
+    # ⟨O, T(-1), O(1)⟩ on ℙ², with the tangent bundle as a one-step filtration.
+    P2 = projective_space(2)
+    T = twist(filtered_tangent_bundle(P2), 1, -1)
+    Es = [structure_sheaf(P2), T, line_bundle(P2, 1)]
+    @test is_exceptional(T) === true
+    @test is_strong_exceptional_pair(Es[1], T) === true
+    @test is_exceptional_sequence(Es) === true
+    @test is_strong_exceptional_sequence(Es) === true
+    @test is_full_length_exceptional_sequence(Es) === true
+    @test is_exceptional_sequence(reverse(Es)) === false
+
+    # The pieces O(-2), O on ℙ¹ carry the split extension and the Euler
+    # sequence with middle term O(-1)². Both have χ(End) = 4.
+    P1 = projective_space(1)
+    L = line_bundle(P1, -2)
+    F = FilteredBundle(P1, [L, structure_sheaf(P1)])
+    @test is_exceptional(F) === false
+    # RHom(F, O(-2)) vanishes for O(-1)² but not for the split extension.
+    @test is_exceptional_pair(L, F) === missing
+    @test is_strong_exceptional_pair(L, F) === missing
+    @test is_exceptional_sequence([L, F]) === false
+
+    # Acyclic pieces decide a pair whatever the extension.
+    K = FilteredBundle(P2, [line_bundle(P2, -1), line_bundle(P2, -2)])
+    @test is_strong_exceptional_pair(line_bundle(P2, -3), K) === true
+
+    # An ambient filtered bundle does not pair with a bundle on a zero locus.
+    OZ = structure_sheaf(zero_locus(line_bundle(P2, 1)))
+    @test_throws ArgumentError is_exceptional_pair(K, OZ)
+    @test_throws ArgumentError is_exceptional_sequence(Bundle[K, OZ])
+  end
+
+  @testset "Catalecticant sixfold exceptional collections" begin
+    # Kuznetsov, arXiv:2611.07079, Proposition 4.2 and Theorem 1.1.
+    G = Gr(3, 7)
+    U, Q = universal_subbundle(G), universal_quotient_bundle(G)
+    A = exterior_power(dual(U), 2)
+    X = zero_locus(A ⊕ A)
+    B = [U, structure_sheaf(G), dual(U)]
+    C = vcat(
+      [exterior_power(dual(Q), 2)],
+      [twist(F, 1, t) for t in 0:2 for F in B],
+    )
+    D = vcat(
+      B, [exterior_power(Q, 2)],
+      [twist(F, 1, t) for t in 1:2 for F in B],
+    )
+    for ambient_collection in (C, D)
+      collection = [restrict(X, F) for F in ambient_collection]
+      @test is_exceptional_sequence(collection)
+      @test is_strong_exceptional_sequence(collection)
+      @test is_full_length_exceptional_sequence(collection) === true
+      @test is_exceptional_sequence(ambient_collection, X)
+      @test is_strong_exceptional_sequence(ambient_collection, X)
+    end
   end
 
   @testset "Exceptionality with symbolic Ext groups" begin
@@ -3152,6 +3448,8 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     E = line_bundle(X, [3, -2])
     @test is_exceptional_pair(E, F, Z) === missing
     @test is_strong_exceptional_pair(E, F, Z) === false
+    @test is_exceptional_pair(restrict(Z, E), restrict(Z, F)) === missing
+    @test is_strong_exceptional_pair(restrict(Z, E), restrict(Z, F)) === false
     @test is_exceptional(F, Z) === false
   end
 
@@ -3571,6 +3869,58 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test_throws ErrorException PartialFlagVarieties._propagate_intervals!([x - 5, 3 - x])
   end
 
+  @testset "_normalize_parameters!" begin
+    x = PartialFlagVarieties.symbolic_variable
+    normal(entries...) = PartialFlagVarieties._normalize_parameters!(AffineExpr[entries...])
+
+    # Numbering by first occurrence, positive coefficients first.
+    @test normal(x(5) + x(9), x(9)) == [x(0) + x(1), x(0)]
+    @test normal(AffineExpr(7), x(4) - x(2), x(4), x(2)) ==
+      [AffineExpr(7), x(0) - x(1), x(0), x(1)]
+    # Variables that only occur together are one parameter.
+    @test normal(x(0) - x(1) - 121, x(0) - x(1) - 94) == [x(0), x(0) + 27]
+    @test normal(x(1) - x(0) + 5, x(1) - x(0) + 7) == [x(0), x(0) + 2]
+    # A parameter is shifted to its lower bound, whichever entry comes first.
+    @test normal(x(3) - 12, x(3)) == [x(0), x(0) + 12]
+    @test normal(x(3), x(3) - 12) == [x(0) + 12, x(0)]
+    @test normal(x(0), x(0) - 5, 2 * x(0) - 8) == [x(0) + 5, x(0), 2 * x(0) + 2]
+    # The bounds that a parameter carries stay: here the second entry is at most 1.
+    @test normal(AffineExpr(2) - x(0), AffineExpr(1) - x(0)) ==
+      [AffineExpr(2) - x(0), AffineExpr(1) - x(0)]
+    # Proportional coefficients of the same sign are one parameter too.
+    @test normal(x(0) + x(1), 2 * x(0) + 2 * x(1)) == [x(0), 2 * x(0)]
+    # The combinations 2a + 3b do not fill the nonnegative integers, and stay apart.
+    @test normal(2 * x(0) + 3 * x(1)) == [3 * x(0) + 2 * x(1)]
+    # A parameter that is only bounded above is reversed.
+    @test normal(x(0) - x(1) + x(2), x(1) - x(0) + 3) == [x(0) - x(1) + 3, x(1)]
+    # A difference that no entry bounds stays a difference, as every parameter
+    # is nonnegative: the first entry here can vanish.
+    @test normal(x(0) - x(1) + x(2) + 5, x(2)) == [x(0) + x(1) - x(2) + 5, x(0)]
+    @test PartialFlagVarieties._matches_cohomology(
+      normal(x(0) - x(1) + x(2) + 5, x(2), AffineExpr(0)), 0
+    ) === missing
+    # A matrix is read row by row.
+    @test PartialFlagVarieties._normalize_parameters!(AffineExpr[x(1) x(2); x(2) x(1)]) ==
+      AffineExpr[x(0) x(1); x(1) x(0)]
+  end
+
+  @testset "hochschild_cohomology: longer presentations only when needed" begin
+    # The longer presentation of a row is computed only if the shorter one
+    # leaves the row open; the table is the one from both presentations.
+    exhaustive(Z) = PartialFlagVarieties._polyvector_parallelogram(Z; exhaustive=true)
+    # In the last of these fourfolds a row beyond the middle stays open.
+    loci = ZeroLocus[zero_locus(label) for label in ("52.4Z", "I3.3333", "41.19", "150.Jg")]
+    X = Gr(3, 8)
+    U_dual, H = dual(universal_subbundle(X)), line_bundle(X, 1)
+    for (a, b) in ((3, 4), (3, 3), (3, 1), (3, 0), (2, 2))
+      summands = vcat(fill(U_dual, a), fill(H, b))
+      push!(loci, zero_locus(reduce(direct_sum, summands)))
+    end
+    for Z in loci
+      @test hochschild_cohomology(Z).data == exhaustive(Z).data
+    end
+  end
+
   @testset "les_kernel" begin
     var_counter = Ref(0)
     # H*(C) = 0 forces H*(A) = H*(B)
@@ -3773,6 +4123,11 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   # ═══════════════════════════════════════════════════════════════════════════
 
   @testset "SpectralSequence" begin
+    # A possible d₂ raises the total degree by one and q by two.
+    @test does_E1_degenerate(SpectralSequence(Dict((0, 0) => 1, (-1, 2) => 1))) === missing
+    @test does_E1_degenerate(SpectralSequence(Dict((0, 0) => 1, (-1, 2) => 0))) === true
+    @test does_E1_degenerate(SpectralSequence(Dict((0, 0) => 1, (1, 0) => 1))) === true
+
     # Cominuscule ambient: one filtration step, trivially degenerate.
     let F = filtered_tangent_bundle(Gr(2, 4))
       S = spectral_sequence(F)
@@ -3804,7 +4159,7 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # retain the χ-level relation.
     W = tensor_product(exterior_power(Omega, 3), line_bundle(X, -1))
     S = spectral_sequence(W)
-    @test !does_E1_degenerate(S)
+    @test does_E1_degenerate(S) === missing
     H = cohomology(W)
     @test !is_determined(H[4])
     @test H[4] - H[5] == AffineExpr(1)
@@ -3962,6 +4317,36 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     # Empty filtration in, empty filtration out.
     @test n_filtration_steps(pullback(D, FilteredBundle(X, CompletelyReducibleBundle[]))) ==
       0
+  end
+
+  @testset "The stored hash of a variety does not depend on the process" begin
+    # It is built from the name of the Dynkin type, not from the hash of the
+    # type itself, which changes with the compiler flags.
+    @test hash(marked_dynkin_type(Gr(2, 5))) == hash(hash((2,), hash("A4")))
+    @test hash(marked_dynkin_type(projective_space(1) * Gr(2, 4))) ==
+      hash(hash((1, 3), hash("A1 × A3")))
+    @test hash(marked_dynkin_type(Gr(2, 5))) != hash(marked_dynkin_type(Gr(3, 5)))
+    @test hash(marked_dynkin_type(OGr(2, 7))) != hash(marked_dynkin_type(SGr(2, 6)))
+  end
+
+  @testset "Multiplicities that outgrow Int fail instead of wrapping around" begin
+    P = projective_space(3)
+    E = direct_sum(30 * structure_sheaf(P), 30 * line_bundle(P, 1))
+    # The rank is binomial(69, 10), and the multiplicities fit.
+    @test rank(symmetric_power(E, 10)) == binomial(69, 10)
+    # In Sym³⁰ the summand O(15) has multiplicity binomial(44, 15)² > 2⁶³.
+    @test_throws OverflowError symmetric_power(E, 30)
+    @test_throws OverflowError typemax(Int) * (2 * structure_sheaf(P))
+  end
+
+  @testset "A direct sum lists equal summands together" begin
+    P = projective_space(3)
+    O0, O1 = structure_sheaf(P), line_bundle(P, 1)
+    @test sprint(show, O0 + O1) == "E(0) ⊕ E(ω1)"
+    # Equal summands are stored once, at the place of the first.
+    @test sprint(show, O0 + O1 + O0) == "E(0) ⊕ E(0) ⊕ E(ω1)"
+    @test components(O0 + O1 + O0) == components(2 * O0 + O1)
+    @test sprint(show, zero_bundle(P)) == "0"
   end
 
   @testset "CompletelyReducibleBundle: equality ignores the order of summands" begin
@@ -4207,15 +4592,182 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test all(M2[p, q] == 0 for p in 0:3, q in 0:3 if p + q < 3)
   end
 
-  @testset "is_ample_line_bundle" begin
+  @testset "is_ample: line bundles" begin
     X = Gr(2, 4)
-    @test is_ample_line_bundle(line_bundle(X, 1))
-    @test !is_ample_line_bundle(structure_sheaf(X))
-    @test !is_ample_line_bundle(line_bundle(X, -1))
-    @test !is_ample_line_bundle(universal_subbundle(X))
+    @test is_ample(line_bundle(X, 1))
+    @test !is_ample(structure_sheaf(X))
+    @test !is_ample(line_bundle(X, -1))
+    @test !is_ample(universal_subbundle(X))
     X2 = partial_flag_variety(TypeA{3}, (1, 3))
-    @test is_ample_line_bundle(line_bundle(X2, [1, 2]))
-    @test !is_ample_line_bundle(line_bundle(X2, [1, 0]))
+    @test is_ample(line_bundle(X2, [1, 2]))
+    @test !is_ample(line_bundle(X2, [1, 0]))
+  end
+
+  @testset "is_ample" begin
+    X = Gr(2, 5)
+    Udual = dual(universal_subbundle(X))
+    Q = universal_quotient_bundle(X)
+    Udual1 = twist(Udual, 1)
+    Q1 = twist(Q, 1)
+
+    # These bundles have ample determinant but have trivial summands on lines.
+    @test is_ample(det(Udual))
+    @test is_ample(det(Q))
+    @test !is_ample(Udual)
+    @test !is_ample(Q)
+    @test !is_ample(symmetric_power(Udual, 2))
+    @test !is_ample(tangent_bundle(X))
+    @test is_ample(Udual1)
+    @test is_ample(Q1)
+    @test is_ample(direct_sum(Udual1, Q1))
+    @test !is_ample(direct_sum(Udual1, Q))
+    @test !is_ample(dual(Udual1))
+    @test is_ample(zero_bundle(X))
+
+    for n in 1:3
+      P = projective_space(n)
+      @test is_ample(tangent_bundle(P))
+      @test !is_ample(cotangent_bundle(P))
+    end
+
+    # Positivity is required in each Picard direction, across Dynkin types.
+    for Y in (X, full_flag_variety(TypeG2), partial_flag_variety(TypeF4, (1, 4)))
+      for degrees in (ones(Int, picard_rank(Y)), zeros(Int, picard_rank(Y)),
+        -ones(Int, picard_rank(Y)))
+        L = line_bundle(Y, degrees)
+        @test is_ample(L) == all(>(0), picard_degrees(L))
+      end
+    end
+    F = partial_flag_variety(TypeA{3}, (1, 3))
+    @test is_ample(line_bundle(F, [1, 2]))
+    @test !is_ample(line_bundle(F, [1, 0]))
+
+    P = projective_space(1)
+    @test is_ample(external_tensor_product(Udual1, line_bundle(P, 1)))
+    @test !is_ample(external_tensor_product(Udual1, structure_sheaf(P)))
+  end
+
+  @testset "ampleness_index" begin
+    # The evaluation morphisms for U∨ and Q are incidence projections, whose
+    # fibers are smaller Grassmannians. These give the exact minimal indices.
+    for n in 2:7, k in 1:(n - 1)
+      X = Gr(k, n)
+      Udual = dual(universal_subbundle(X))
+      Q = universal_quotient_bundle(X)
+      @test ampleness_index(Udual) == (k - 1) * (n - k)
+      @test ampleness_index(Q) == k * (n - k - 1)
+      @test ampleness_index(tangent_bundle(X)) == (k - 1) * (n - k - 1)
+      @test ampleness_index(twist(Udual, 1)) == 0
+      @test ampleness_index(direct_sum(Udual, Q)) ==
+        max((k - 1) * (n - k), k * (n - k - 1))
+    end
+
+    for X in (projective_space(3), quadric(5), full_flag_variety(TypeG2))
+      @test ampleness_index(structure_sheaf(X)) == dimension(X)
+      @test ampleness_index(3 * structure_sheaf(X)) == dimension(X)
+      @test ampleness_index(anticanonical_bundle(X)) == 0
+      @test ampleness_index(zero_bundle(X)) == 0
+      @test_throws ArgumentError ampleness_index(canonical_bundle(X))
+    end
+    @test ampleness_index(tangent_bundle(quadric(5))) == 1
+
+    X = Gr(2, 5)
+    Udual = dual(universal_subbundle(X))
+    @test ampleness_index(symmetric_power(Udual, 3)) == 3
+    @test ampleness_index(direct_sum(Udual, structure_sheaf(X))) == dimension(X)
+    @test_throws ArgumentError ampleness_index(universal_subbundle(X))
+    @test_throws ArgumentError ampleness_index(direct_sum(Udual, universal_subbundle(X)))
+
+    # Indices add for external tensor products, including a trivial factor.
+    P = projective_space(2)
+    @test ampleness_index(external_tensor_product(Udual, structure_sheaf(P))) == 5
+    @test ampleness_index(external_tensor_product(Udual, line_bundle(P, 1))) == 3
+    XP = X * P
+    @test ampleness_index(line_bundle(XP, [1, 0])) == dimension(P)
+    @test ampleness_index(line_bundle(XP, [0, 1])) == dimension(X)
+    @test ampleness_index(line_bundle(XP, [1, 1])) == 0
+
+    point = partial_flag_variety(TypeA{2}, ())
+    @test ampleness_index(CompletelyReducibleBundle(point, [1, 1])) == 0
+
+    # Independently evaluate Snow's Weyl-length formula: enumerate the Levi
+    # orbit and fold its negatives into the dominant chamber without a ρ shift.
+    function snow_index(X, weight)
+      orbit = [weight]
+      seen = Set(orbit)
+      for current in orbit, node in unmarked_nodes(X)
+        reflected = Semisimple.reflect(current, node)
+        if !(reflected in seen)
+          push!(seen, reflected)
+          push!(orbit, reflected)
+        end
+      end
+      index = minimum(orbit) do extremal
+        _, fold_length = Semisimple.conjugate_dominant_weight_with_length(-extremal)
+        fold_length
+      end
+      dimension(X) - index
+    end
+
+    for (DT, marked) in (
+      (TypeA{3}, (2,)), (TypeA{3}, (1, 3)),
+      (TypeB{3}, (1,)), (TypeB{3}, (2,)), (TypeC{3}, (2,)),
+      (TypeD{4}, (2,)), (TypeG2, (1,)), (TypeG2, (2,)),
+      (TypeF4, (4,)),
+    )
+      X = partial_flag_variety(DT, marked)
+      for coeffs in Iterators.product(ntuple(_ -> 0:1, rank(DT))...)
+        weight = WeightLatticeElem(DT, collect(coeffs))
+        E = CompletelyReducibleBundle(X, weight)
+        @test ampleness_index(E) == snow_index(X, weight)
+        @test iszero(ampleness_index(E)) == is_ample(E)
+      end
+    end
+  end
+
+  @testset "is_ample: filtered bundles" begin
+    X = Gr(2, 5)
+    E = twist(dual(universal_subbundle(X)), 1)
+    Z = zero_bundle(X)
+    @test is_ample(FilteredBundle(X, [E]))
+    @test is_ample(FilteredBundle(X, [Z, E, Z]))
+    @test is_ample(FilteredBundle(X, CompletelyReducibleBundle[]))
+    @test is_ample(FilteredBundle(X, [Z, Z]))
+    @test !is_ample(FilteredBundle(X, [structure_sheaf(X)]))
+    @test !is_ample(filtered_tangent_bundle(X))
+    @test is_ample(filtered_tangent_bundle(projective_space(3)))
+
+    # An extension of ample bundles is ample.
+    @test is_ample(FilteredBundle(X, [E, E])) === true
+    @test is_ample(FilteredBundle(X, [Z, E, Z, E])) === true
+    # The top piece is a quotient, so it must be ample.
+    @test is_ample(FilteredBundle(X, [E, structure_sheaf(X)])) === false
+    # The top piece O(1, 1) of the tangent bundle of Fl(1, 2; 3) is ample, the
+    # relative tangent bundles below it are not.
+    @test is_ample(filtered_tangent_bundle(full_flag_variety(TypeA{2}))) === missing
+
+    # The Euler sequence on P¹ has ample middle bundle O(1)², but graded O ⊕ O(2).
+    P = projective_space(1)
+    @test is_ample(2 * line_bundle(P, 1))
+    @test !is_ample(direct_sum(structure_sheaf(P), line_bundle(P, 2)))
+    @test is_ample(FilteredBundle(P, [structure_sheaf(P), line_bundle(P, 2)])) === missing
+  end
+
+  @testset "ampleness_index: filtered bundles" begin
+    X = Gr(2, 5)
+    E = dual(universal_subbundle(X))
+    Z = zero_bundle(X)
+    @test ampleness_index(FilteredBundle(X, [E])) == 3
+    @test ampleness_index(FilteredBundle(X, [Z, E, Z])) == 3
+    @test ampleness_index(FilteredBundle(X, CompletelyReducibleBundle[])) == 0
+    @test ampleness_index(FilteredBundle(X, [Z, Z])) == 0
+    @test ampleness_index(filtered_tangent_bundle(X)) == 2
+    @test_throws ArgumentError ampleness_index(FilteredBundle(X, [universal_subbundle(X)]))
+    # Several pieces: zero if all are ample, otherwise undecided.
+    A = twist(E, 1)
+    @test ampleness_index(FilteredBundle(X, [A, A])) == 0
+    @test ampleness_index(FilteredBundle(X, [E, E])) === missing
+    @test ampleness_index(filtered_tangent_bundle(full_flag_variety(TypeA{2}))) === missing
   end
 
   # ═══════════════════════════════════════════════════════════════════════════

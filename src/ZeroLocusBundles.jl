@@ -692,7 +692,7 @@ function cohomology(F::ZeroLocusBundle)
   var_counter = Ref(0)
   if length(F.presentation.terms) == 1 && haskey(F.presentation.terms, 0)
     entries = _presentation_term_cohomology(Z, F.presentation.terms[0], var_counter)
-    _renumber_variables!(entries)
+    _normalize_parameters!(entries)
     return Cohomology{AffineExpr}(entries, d)
   end
 
@@ -713,7 +713,7 @@ function cohomology(F::ZeroLocusBundle)
   end
 
   entries = system[1:entry_count]
-  _renumber_variables!(entries)
+  _normalize_parameters!(entries)
   Cohomology{AffineExpr}(entries, d)
 end
 

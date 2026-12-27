@@ -44,6 +44,11 @@ const _DEFAULT_STRUCTURAL_FRAC = 0.10
 
 _cache_maxsize(budget::Int, fraction::Float64) = max(1, round(Int, budget * fraction))
 
+# The size in bytes of a cache entry, estimated from its length. `Base.summarysize`
+# walks the whole value at every insertion.
+_cache_bytes(::Any) = 256
+_cache_bytes(value::AbstractVector) = 64 + 256 * length(value)
+
 # ─── Core types and infrastructure ───────────────────────────────────────────
 
 include("MarkedDynkinType.jl")
@@ -92,10 +97,10 @@ export parse_dynkin_type, sub_dynkin_type, sub_dynkin_ordering
 export graded_pieces, total_bundle, filtered_tangent_bundle, filtered_cotangent_bundle
 export n_filtration_steps
 export universal_subbundle, universal_quotient_bundle, spinor_bundle
-export is_ample_line_bundle
+export is_ample, ampleness_index
 export is_orthogonal_grassmannian, is_projective_space, is_quadric
 export tautological_bundles, universal_subbundles
-export hodge_numbers, twisted_hodge_numbers, hochschild_cohomology
+export hodge_numbers, twisted_hodge_numbers, hochschild_cohomology, is_hodge_tate
 export PolyvectorParallelogram
 export ZeroLocus, ZeroLocusBundle, zero_locus, ambient_variety, defining_bundle, is_sublocus
 export is_complete_intersection

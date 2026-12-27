@@ -32,6 +32,18 @@ struct IrrepLevi
   λ::WeightLatticeElem
   central::Vector{Int}
   semisimple::WeightLatticeElem
+  # The hash of the coordinates of `λ`, computed where they are at hand as a
+  # `Vector{Int}`: the field `λ` is abstractly typed, so hashing it dispatches.
+  hash::UInt
+
+  function IrrepLevi(
+    mdt::MarkedDynkinType, λ::WeightLatticeElem, central::Vector{Int},
+    semisimple::WeightLatticeElem, coordinates::Vector{Int},
+  )
+    new(
+      mdt, λ, central, semisimple, foldl((h, c) -> hash(c, h), coordinates; init=zero(UInt))
+    )
+  end
 end
 
 marked_dynkin_type(rep::IrrepLevi) = rep.mdt
@@ -53,31 +65,6 @@ Return the highest weight of the semisimple Levi factor component of `rep`.
 """
 semisimple_part(rep::IrrepLevi) = rep.semisimple
 
-@inline function _apply_central_ext(mdt::MarkedDynkinType, λ_ivec::AbstractVector{Int})
-  M = decomposition_matrix(mdt)
-  sf = Int(central_scaling_factor(mdt))
-  Int[
-    sum(round(Int, M[m, k] * sf) * λ_ivec[k] for k in eachindex(λ_ivec)) for
-    m in marked_nodes(mdt)
-  ]
-end
-
-@inline function _amb_scalars(mdt::MarkedDynkinType)
-  sf = Int(central_scaling_factor(mdt))
-  Minv = decomposition_matrix_inv(mdt)
-  sf_total = reduce(lcm, denominator.(Minv); init=sf)
-  (sf_total, sf_total ÷ sf)
-end
-
-@inline function _apply_Minv_int(mdt::MarkedDynkinType, x::AbstractVector{Int})
-  Minv = decomposition_matrix_inv(mdt)
-  sf_total, _ = _amb_scalars(mdt)
-  Int[
-    sum(round(Int, Minv[i, j] * sf_total) * x[j] for j in eachindex(x)) for
-    i in eachindex(x)
-  ]
-end
-
 """
     central_part(rep::IrrepLevi) -> Vector{Rational{Int}}
 
@@ -89,52 +76,49 @@ function central_part(rep::IrrepLevi)
   Rational{Int}[c // sf for c in rep.central]
 end
 
-function _trivial_semisimple_weight(mdt::MarkedDynkinType)
-  WeightLatticeElem(is_borel(mdt) ? TypeA{1} : levi_type(mdt))
-end
+_trivial_semisimple_weight(mdt::MarkedDynkinType) = _mdt_data(mdt).levi_zero_weight
+
+# The coordinates of a weight as a vector, and the weight of the type of
+# `prototype` with given coordinates. The fields that hold weights are abstractly
+# typed: each of these is one dispatch, after which the rank is static.
+_coordinates(w::WeightLatticeElem{DT,R}) where {DT,R} = Vector{Int}(coefficients(w))
+_weight_like(::WeightLatticeElem{DT,R}, coordinates::Vector{Int}) where {DT,R} =
+  WeightLatticeElem{DT,R}(SVector{R,Int}(coordinates))
 
 function IrrepLevi(mdt::MarkedDynkinType, λ::WeightLatticeElem)
-  unmarked = unmarked_nodes(mdt)
-  λ_ivec = collect(Int, coefficients(λ))
-  central = _apply_central_ext(mdt, λ_ivec)
+  data = _mdt_data(mdt)
+  λ_ivec = _coordinates(λ)
+  central = data.central_matrix * λ_ivec
 
-  semisimple = if is_borel(mdt)
-    _trivial_semisimple_weight(mdt)
+  semisimple = if data.levi === nothing
+    data.levi_zero_weight
   else
-    LT = levi_type(mdt)
-    perm = levi_permutation(mdt)
-    WeightLatticeElem(LT, Int[λ_ivec[perm[j]] for j in 1:rank(LT)])
+    _weight_like(data.levi_zero_weight, λ_ivec[data.levi_nodes])
   end
 
-  IrrepLevi(mdt, λ, central, semisimple)
+  IrrepLevi(mdt, λ, central, semisimple, λ_ivec)
 end
 
 function IrrepLevi(
   mdt::MarkedDynkinType, central::AbstractVector{Int}, semisimple::WeightLatticeElem
 )
-  length(central) == central_rank(mdt) || throw(
+  data = _mdt_data(mdt)
+  length(central) == length(data.marked_nodes) || throw(
     ArgumentError(
-      "Expected $(central_rank(mdt)) central coordinates, got $(length(central))."
+      "Expected $(length(data.marked_nodes)) central coordinates, got $(length(central))."
     ),
   )
 
-  DT = dynkin_type(mdt)
-  marked = marked_nodes(mdt)
-  unmarked = unmarked_nodes(mdt)
-  R = rank(DT)
-
-  sf_total, ratio = _amb_scalars(mdt)
-  coords_full = zeros(Int, R)
-  coords_full[collect(marked)] .= central .* ratio
-
-  ss_vec = coefficients(semisimple)
-  if !isempty(unmarked) && !isempty(ss_vec)
-    coords_full[collect(levi_permutation(mdt))] .= ss_vec .* sf_total
+  coordinates = data.ambient_from_central * central
+  if !isempty(data.levi_nodes)
+    coordinates .+= data.ambient_from_semisimple * _coordinates(semisimple)
   end
+  coordinates .÷= data.ambient_denominator
 
-  λ = WeightLatticeElem(DT, div.(_apply_Minv_int(mdt, coords_full), sf_total^2))
-
-  IrrepLevi(mdt, λ, Vector{Int}(central), semisimple)
+  IrrepLevi(
+    mdt, _weight_like(data.zero_weight, coordinates), Vector{Int}(central), semisimple,
+    coordinates,
+  )
 end
 
 function IrrepLevi(
@@ -207,7 +191,7 @@ end
 const _TENSOR_PRODUCT_CACHE = let b = _default_cache_budget()
   LRU{Tuple{IrrepLevi,IrrepLevi},Vector{Pair{IrrepLevi,Int}}}(;
     maxsize=_cache_maxsize(b, _DEFAULT_TENSOR_FRAC),
-    by=Base.summarysize,
+    by=_cache_bytes,
   )
 end
 
@@ -365,8 +349,10 @@ function IrrepLevi(mdt::MarkedDynkinType, coeffs::AbstractVector{<:Integer})
   IrrepLevi(mdt, WeightLatticeElem(dynkin_type(mdt), Vector{Int}(coeffs)))
 end
 
+# Weights of one type are equal exactly when they are identical, and `===` on the
+# abstractly typed field needs no dispatch.
 Base.:(==)(a::IrrepLevi, b::IrrepLevi) =
-  marked_dynkin_type(a) == marked_dynkin_type(b) &&
-  p_dominant_weight(a) == p_dominant_weight(b)
+  a.hash == b.hash && a.λ === b.λ && marked_dynkin_type(a) == marked_dynkin_type(b)
 
-Base.hash(a::IrrepLevi, h::UInt) = hash(a.λ, hash(a.mdt, h))
+# Equal representations have equal weights; the variety is hashed once per bundle.
+Base.hash(a::IrrepLevi, h::UInt) = hash(a.hash, h)

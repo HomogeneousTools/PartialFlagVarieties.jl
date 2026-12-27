@@ -27,6 +27,27 @@ remain possible) work per component.
 The same mechanism drives the Hodge number computations for zero loci in
 non-cominuscule ambient varieties.
 
+## What the first page determines
+
+On ``\mathbb{P}^1`` the split extension of ``\mathcal{O}`` by
+``\mathcal{O}(-2)`` and the Euler sequence with middle term
+``\mathcal{O}(-1)^{\oplus 2}`` have the same graded pieces.
+The connecting map from ``\mathrm{H}^0(\mathcal{O})`` to
+``\mathrm{H}^1(\mathcal{O}(-2))`` is zero in the split case and an isomorphism
+in the Euler sequence. Given only this first page, [`does_E1_degenerate`](@ref)
+returns `missing`.
+
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> P = projective_space(1);
+
+julia> F = FilteredBundle(P, [line_bundle(P, -2), structure_sheaf(P)]);
+
+julia> does_E1_degenerate(spectral_sequence(F))
+missing
+```
+
 ## Types
 
 ```@docs
