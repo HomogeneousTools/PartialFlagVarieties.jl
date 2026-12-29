@@ -23,6 +23,11 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     @test_throws ArgumentError partial_flag_variety("Q7", 1)
     @test_throws ArgumentError partial_flag_variety("", 1)
     @test_throws ArgumentError partial_flag_variety("B1", 1)
+
+    @test full_flag_variety("G2") == full_flag_variety(TypeG2)
+    @test marked_nodes(full_flag_variety("A2xB3")) == (1, 2, 3, 4, 5)
+    @test repr(full_flag_variety("A3", "F")) == "F"
+    @test_throws ArgumentError full_flag_variety("Q7")
   end
 
   # ═══════════════════════════════════════════════════════════════════════════
