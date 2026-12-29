@@ -39,14 +39,11 @@ number computations to data on the ambient variety.
 If you need compact serialization for datasets or classifications, see
 [Labels](labels.md).
 
-!!! warning "Lefschetz caveat for higher-rank bundles"
-    The **Grothendieck–Lefschetz theorem** guarantees ``\mathrm{Pic}(X) \xrightarrow{\sim} \mathrm{Pic}(Z)``
-    when ``Z`` is a smooth complete intersection of ample divisors of dimension
-    ``\ge 3`` (in particular for ample hypersurfaces). For zero loci of
-    higher-rank bundles that do **not** split as sums of ample line bundles,
-    the Picard rank of ``Z`` can exceed that of ``X``, so `hodge_numbers` may
-    leave ``\mathrm{h}^{1,1}`` as an underdetermined symbolic variable — **this is
-    correct behaviour**, not a bug.
+!!! note "Weak Lefschetz for ample vector bundles"
+    For a smooth regular zero locus ``Z`` of an ample vector bundle on ``X``,
+    restriction identifies the Hodge numbers of ``X`` and ``Z`` in total degree
+    below ``\dim Z``. In particular ``\mathrm{h}^{1,1}`` agrees when ``\dim Z \ge 3``.
+    The bundle can have any rank. Global generation alone does not suffice.
 
 ## Type
 

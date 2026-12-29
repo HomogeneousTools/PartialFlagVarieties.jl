@@ -189,10 +189,9 @@ false
 Here ``x_0`` is the unknown rank of a connecting homomorphism in one of
 the Koszul short exact sequences. Serre duality forces ``\mathrm{h}^{p,q} = \mathrm{h}^{n-p,n-q}``,
 and the Euler characteristic ``\chi(\mathcal{O}_Z) = 1`` imposes a further linear
-relation, but one degree of freedom remains: Grothendieck–Lefschetz pins
-down ``\mathrm{h}^{1,1}`` for complete intersections of ample divisors, but ``Z`` is
-the zero locus of a higher-rank bundle that does not split into ample line
-bundles, so no Lefschetz-type argument applies.
+relation. One degree of freedom remains because the defining bundle
+is globally generated but not ample, so weak Lefschetz does not identify
+the Picard group with that of the Grassmannian.
 The true value (computable by other means) is ``\mathrm{h}^{1,1}(Z) = 8``,
 corresponding to ``x_0 = 0``.
 
