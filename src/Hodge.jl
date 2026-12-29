@@ -444,7 +444,8 @@ function hodge_numbers(Z::ZeroLocus)
     M[p + 1, q + 1] = M[d - p + 1, d - q + 1]
   end
 
-  OffsetMatrix(_normalize_parameters!(M), -1, -1)
+  # Keep lower bounds from primitive dimensions when shifting free parameters.
+  OffsetMatrix(_normalize_parameters!(M, _primitive_dimensions(M, d)), -1, -1)
 end
 
 """
@@ -801,8 +802,35 @@ function _apply_hodge_pair!(M::Matrix{AffineExpr}, p1::Int, q1::Int, p2::Int, q2
   _apply_equation!(M, eq)
 end
 
+# Cup product with an ample class injects H^{p,q} into H^{p+1,q+1}
+# below the middle degree. By Hodge symmetry it suffices to take p ≤ q.
+# At p + q = d - 1 the two dimensions already agree by Serre duality
+# and Hodge symmetry. Thus both rows used here are among the computed ones.
+function _primitive_dimensions(M::Matrix{AffineExpr}, d::Int)
+  gaps = AffineExpr[]
+  for p in 0:((d ÷ 2) - 1), q in p:(d - 2 - p)
+    source = M[p + 1, q + 1]
+    target = M[p + 2, q + 2]
+    if is_determined(source) && is_determined(target)
+      source.constant <= target.constant || _hodge_inconsistency()
+    else
+      push!(gaps, target - source)
+    end
+  end
+  gaps
+end
+
+function _propagate_hodge_intervals!(M::Matrix{AffineExpr}, d::Int)
+  gaps = _primitive_dimensions(M, d)
+  isempty(gaps) && return _propagate_intervals!(M)
+  system = vcat(vec(M), gaps)
+  _propagate_intervals!(system) || return false
+  copyto!(M, 1, system, 1, length(M))
+  true
+end
+
 """
-Propagate Hodge symmetry, Serre duality, and Euler characteristic constraints
+Propagate Hodge symmetry, Serre duality, Euler characteristics and hard Lefschetz
 through the ``(d+1) \\times (d+1)`` matrix `M` of ``\\mathrm{h}^{p,q}`` candidates, of
 which only rows ``p = 0, \\ldots, \\lfloor d/2 \\rfloor`` are filled (the others
 follow by Serre duality afterwards).  `chi_vals[p+1]` is the exact
@@ -857,9 +885,8 @@ function _propagate_hodge_constraints!(
       changed |= _apply_hodge_pair!(M, p + 1, q + 1, dq + 1, d - p + 1)
     end
 
-    # Every Hodge number is nonnegative: interval propagation over the matrix
-    # can pin variables the linear equations alone leave open.
-    changed |= _propagate_intervals!(M)
+    # Rebuild the primitive dimensions after each round of substitutions.
+    changed |= _propagate_hodge_intervals!(M, d)
   end
   M
 end
