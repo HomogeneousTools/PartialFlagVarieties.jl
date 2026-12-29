@@ -23,6 +23,27 @@ The aliases `hodge_numbers_symbolic` and `hodge_numbers_les` use the same conven
 
 Use `parent(H)` to access the underlying ordinary one-based matrix.
 
+For a smooth projective zero locus of dimension ``d``, hard Lefschetz gives
+``\mathrm{h}^{p,q} \leq \mathrm{h}^{p+1,q+1}`` whenever ``p+q < d``.
+Indeed, cup product with an ample class is injective in those degrees.
+This applies to the ordinary Hodge diamond regardless of the ampleness
+of the defining bundle. The solver uses the differences as nonnegative
+dimensions when bounding the variables and normalizing the result.
+
+For instance, on the fourfold below the Euler characteristics and symmetries
+allow ``\mathrm{h}^{1,1}=1+t`` and ``\mathrm{h}^{2,2}=2t``.
+The inequality between them forces ``t \geq 1``, so the remaining
+nonnegative parameter is ``x_0=t-1``.
+
+```jldoctest
+julia> using PartialFlagVarieties
+
+julia> H = hodge_numbers(zero_locus("3141.AwA"));
+
+julia> (H[1, 1], H[2, 2])
+(2 + x_0, 2 + 2 * x_0)
+```
+
 For a smooth [complete intersection in projective space](../math.md#Complete-intersections-in-projective-space),
 every entry is determined. For instance, on an intersection of two quadrics
 in ``\mathbb{P}^5`` the tangent bundle is ``\Omega^2_Z(2)``.

@@ -3415,6 +3415,38 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
     end
   end
 
+  @testset "Hard Lefschetz for ordinary Hodge numbers" begin
+    # h¹¹ = 1 + t and h²² = 2t force t ≥ 1. Keep this lower bound
+    # in the normalized parameter even though t remains undetermined.
+    H = hodge_numbers(zero_locus("3141.AwA"))
+    x = symbolic_variable(0)
+    @test H[1, 1] == H[3, 3] == 2 + x
+    @test H[2, 2] == 2 + 2 * x
+    @test H[1, 2] == H[2, 1] == 2 + x
+
+    # The solver stores rows p ≤ floor(d/2) before filling their Serre duals.
+    # In dimension five the two injections H⁰¹ → H¹² → H²³ bound x
+    # from both sides. No inequality goes out of the middle degree.
+    M = fill(AffineExpr(0), 6, 6)
+    M[1, 2] = M[3, 4] = AffineExpr(3)
+    M[2, 3] = M[3, 2] = x
+    @test PartialFlagVarieties._propagate_hodge_intervals!(M, 5)
+    @test M[2, 3] == M[3, 2] == 3
+    M[3, 4] = AffineExpr(2)
+    @test_throws ErrorException PartialFlagVarieties._propagate_hodge_intervals!(M, 5)
+
+    # Empty loci have h⁰⁰ = 0. For a disconnected locus use the actual
+    # dimension of H⁰⁰, without a connectedness assumption.
+    M = fill(AffineExpr(0), 3, 3)
+    @test !PartialFlagVarieties._propagate_hodge_intervals!(M, 2)
+    M[1, 1] = AffineExpr(2)
+    M[2, 2] = x
+    M[1, 3] = 2 - x
+    @test PartialFlagVarieties._propagate_hodge_intervals!(M, 2)
+    @test M[2, 2] == 2
+    @test M[1, 3] == 0
+  end
+
   @testset "ZeroLocus: Hodge numbers (HK fourfolds, K3^[2]-type)" begin
     # Fano variety of lines on a cubic fourfold — Beauville–Donagi (1985)
     # Zero locus of Sym³(S*) on Gr(2,6); dim = 8 - 4 = 4.

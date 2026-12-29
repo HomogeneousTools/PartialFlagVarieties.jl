@@ -334,10 +334,14 @@ same.
 A bound that a parameter carries is kept: `2 - x_0, 1 - x_0` says that the
 second entry is at most 1, and is left alone.
 
+Optional `inequalities` are linear combinations of the entries known to
+be nonnegative, such as primitive Hodge dimensions. They contribute bounds
+without changing the order of the displayed entries.
+
 Every parameter of the result is a nonnegative integer, which the tests for
 a given dimension vector such as [`is_acyclic`](@ref) rely on.
 """
-function _normalize_parameters!(M::AbstractArray{AffineExpr})
+function _normalize_parameters!(M::AbstractArray{AffineExpr}, inequalities=())
   old_ids = Set{Int}()
   for entry in M, var in keys(entry.coeffs)
     push!(old_ids, var)
@@ -345,13 +349,13 @@ function _normalize_parameters!(M::AbstractArray{AffineExpr})
   isempty(old_ids) && return M
 
   order = M isa AbstractMatrix ? vec(permutedims(LinearIndices(M))) : collect(eachindex(M))
-  n = length(order)
 
   # The classes of proportional columns: a primitive direction whose first
   # entry is positive, and the multiple of it that each variable has.
   classes = Tuple{Vector{BigInt},Vector{BigInt}}[]
   for var in sort!(collect(old_ids))
     column = BigInt[get(M[i].coeffs, var, BigInt(0)) for i in order]
+    append!(column, (get(e.coeffs, var, BigInt(0)) for e in inequalities))
     content = reduce(gcd, column)
     multiple = column[findfirst(!iszero, column)] > 0 ? content : -content
     direction = div.(column, multiple)
@@ -389,12 +393,13 @@ function _normalize_parameters!(M::AbstractArray{AffineExpr})
   end
 
   constants = BigInt[M[i].constant for i in order]
+  append!(constants, (e.constant for e in inequalities))
   unbounded = Int[]
   for k in eachindex(columns)
     column = columns[k]
     # The entries in which this parameter is the only one bound it.
     bounding = [
-      i for i in 1:n if !iszero(column[i]) &&
+      i for i in eachindex(column) if !iszero(column[i]) &&
         all(j == k || iszero(columns[j][i]) for j in eachindex(columns))
     ]
     lower = BigInt[cld(-constants[i], column[i]) for i in bounding if column[i] > 0]
