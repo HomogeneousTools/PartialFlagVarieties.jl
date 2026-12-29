@@ -106,13 +106,18 @@ PartialFlagVariety(s::AbstractString, marked::Vector{<:Integer}) = partial_flag_
 
 """
     full_flag_variety(::Type{DT}, name="") -> PartialFlagVariety
+    full_flag_variety(s::AbstractString, name="") -> PartialFlagVariety
 
-Construct the full flag variety ``\\mathrm{G}/\\mathrm{B}`` of type `DT`, i.e. the case where every
-simple root is marked.
+Construct the full flag variety ``\\mathrm{G}/\\mathrm{B}`` by marking every simple root.
+As for [`partial_flag_variety`](@ref), pass a Dynkin type such as `TypeG2` or
+a string such as `"G2"` or `"A2xB3"`. The optional `name` is used for display.
 """
 function full_flag_variety(::Type{DT}, name::String="") where {DT<:DynkinType}
   partial_flag_variety(DT, Tuple(1:rank(DT)), name)
 end
+
+full_flag_variety(s::AbstractString, name::String="") =
+  full_flag_variety(parse_dynkin_type(s), name)
 
 """
     _flatten_dynkin_factors(DT::Type{<:DynkinType}) -> Vector{DataType}

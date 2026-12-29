@@ -31,6 +31,9 @@ julia> dimension(partial_flag_variety("D5", 5))
 
 julia> marked_nodes(PartialFlagVariety("A3", [2]))
 (2,)
+
+julia> full_flag_variety("G2") == partial_flag_variety("G2", [1, 2])
+true
 ```
 
 The two-argument form `PartialFlagVariety("A3", [2])` is just a convenience
