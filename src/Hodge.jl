@@ -348,6 +348,10 @@ Compute the Hodge diamond ``\\mathrm{h}^{p,q}(Z)`` for ``p, q = 0, \\ldots, \\di
 
 For complete intersections of hypersurfaces in projective space,
 Flenner's formulas give the full diamond.
+For an ample defining bundle, weak Lefschetz and Serre duality determine
+all entries outside the middle degree. The Euler characteristics of the
+cotangent powers then give the middle Hodge numbers.
+
 Otherwise, for each row ``p \\le \\lfloor d/2 \\rfloor`` the conormal resolution of
 ``\\Omega^p_Z`` is restricted to ``Z`` through the Koszul resolution and the
 long exact sequences are solved symbolically (see [`GradedConormal`](@ref)
@@ -356,10 +360,10 @@ On ambient varieties whose tangent bundle is not completely reducible, the
 cotangent powers are treated as filtered bundles and their cohomology goes
 through the spectral sequence of the filtration, so no silent degeneration
 assumption is made.  Hodge symmetry, Serre duality, and Euler characteristic
-constraints are then propagated to a fixed point, together with the
-Lefschetz hyperplane theorem when the defining bundle splits off an ample
-line bundle (see [`_lefschetz_inject!`](@ref)); the remaining rows follow
-by Serre duality.
+constraints are then propagated to a fixed point. When the defining bundle
+has an ample summand, weak Lefschetz also applies relative to the zero locus
+of the remaining summands (see [`_lefschetz_inject!`](@ref)).
+The remaining rows follow by Serre duality.
 
 Returns a ``(d+1) \\times (d+1)`` matrix where entry ``[p, q] = \\mathrm{h}^{p,q}``.
 Entries that are fully determined are plain integers (wrapped in `AffineExpr`);
@@ -369,15 +373,12 @@ symbolic variables.
 As throughout the zero-locus API, this assumes that `Z` is the smooth zero
 locus of a regular section.
 
-!!! note "Some diamonds are provably underdetermined"
-    The constraints above are the linear consequences of exactness on the
-    ambient variety, and for some zero loci they do not suffice.  For the
-    Beauville–Donagi and Debarre–Voisin hyperkähler fourfolds two free
-    parameters remain; the literature pins them with global inputs this
-    solver cannot see (the Fano correspondence with the cubic fourfold,
-    identification with a Hilbert square of a K3, and deformation
-    invariance).  The symbolic output still contains the true diamond as a
-    substitution instance.
+!!! note "Some diamonds remain underdetermined"
+    For the Beauville–Donagi and Debarre–Voisin hyperkähler fourfolds two
+    free parameters remain. The literature determines them using additional
+    geometry (the Fano correspondence with the cubic fourfold, identification
+    with a Hilbert square of a K3, and deformation invariance).
+    Substituting these values recovers the full diamond.
 
 # Examples
 ```jldoctest
@@ -409,6 +410,9 @@ function hodge_numbers(Z::ZeroLocus)
       return OffsetMatrix(_kunneth_bigraded(parent.(diamonds)), -1, -1)
   end
 
+  iszero(defining_bundle(Z)) && return AffineExpr.(hodge_numbers(ambient_variety(Z)))
+  is_ample(defining_bundle(Z)) && return _ample_hodge_numbers(Z)
+
   d = dimension(Z)
   half = d ÷ 2
   var_counter = Ref(0)
@@ -433,8 +437,7 @@ function hodge_numbers(Z::ZeroLocus)
     return OffsetMatrix(fill(AffineExpr(0), d + 1, d + 1), -1, -1)
   end
 
-  # The Lefschetz hyperplane theorem can pin down entries the long exact
-  # sequences leave open.
+  # An ample summand can resolve entries left open by the long exact sequences.
   if _lefschetz_inject!(M, Z)
     _propagate_hodge_constraints!(M, chi_vals, d)
   end
@@ -524,13 +527,11 @@ involving symbolic variables ``x_0, x_1, \\ldots``.
 This is a synonym of [`hodge_numbers`](@ref), which always returns the
 symbolic form.
 
-!!! warning "Lefschetz hyperplane theorem does not apply to higher-rank zero loci"
-    The Lefschetz hyperplane theorem guarantees ``\\mathrm{Pic}(X) \\xrightarrow{\\sim}
-    \\mathrm{Pic}(Z)`` only when ``Z`` is an ample *hypersurface* (codimension 1).
-    For a zero locus of a rank-``r`` bundle with ``r > 1``, the Picard rank of
-    ``Z`` can strictly exceed that of the ambient ``X``, so ``\\mathrm{h}^{1,1}(Z) > b_2(X)``
-    is possible and may be left as a free symbolic variable by this function.
-    Do **not** assume ``\\mathrm{h}^{1,1}(Z) = \\mathrm{picard\\_rank}(X)``.
+!!! warning "Ampleness matters"
+    Weak Lefschetz applies to ample vector bundles of any rank.
+    For a globally generated bundle that is not ample, the Picard rank
+    can increase even in dimension at least three. In this case the solver
+    may leave ``\\mathrm{h}^{1,1}`` symbolic.
     Example: ``b9 = (\\mathrm{Sym}^2 S^\\vee)^{\\oplus 2}`` on ``\\mathrm{Gr}(2,7)``
     has ``\\mathrm{h}^{1,1} = 8`` even though ``\\mathrm{Pic}(\\mathrm{Gr}(2,7)) \\cong \\mathbb{Z}``.
 
@@ -864,21 +865,40 @@ function _propagate_hodge_constraints!(
   M
 end
 
+# On a flag variety the inherited Hodge numbers are diagonal. In row p
+# below the middle row only h^{p,p} and h^{p,d-p} can contribute to χ.
+# Graded data suffice for χ even when the cotangent bundle is filtered.
+function _ample_hodge_numbers(Z::ZeroLocus)
+  X = ambient_variety(Z)
+  d = dimension(Z)
+  b = betti_numbers(X)
+  C = GradedConormal(Z, structure_sheaf(X), d ÷ 2)
+  H = OffsetMatrix(fill(AffineExpr(0), d + 1, d + 1), 0:d, 0:d)
+  for p in 0:(d ÷ 2)
+    χ = _chi_row(C, p)
+    if 2p < d
+      H[p, p] = H[d - p, d - p] = AffineExpr(b[2p])
+      χ -= (-1)^p * b[2p]
+    end
+    middle = (-1)^(d - p) * χ
+    middle >= 0 || _hodge_inconsistency()
+    H[p, d - p] = H[d - p, p] = AffineExpr(middle)
+  end
+  H
+end
+
 """
     _lefschetz_inject!(M, Z) -> Bool
 
-Resolve entries of the Hodge matrix via the Lefschetz hyperplane theorem.
+Apply weak Lefschetz to a smooth regular zero locus of an ample vector
+bundle (Lazarsfeld, *Positivity in Algebraic Geometry II*, Theorem 7.1.1
+and Example 7.1.5).
 
-When ``\\mathcal{E} = E' \\oplus \\mathcal{L}`` with ``\\mathcal{L}`` an ample line bundle, ``Z = Z(\\mathcal{E})`` is an
-ample divisor in ``Z' = Z(E')``, so ``\\mathrm{h}^{p,q}(Z) = \\mathrm{h}^{p,q}(Z')`` for
-``p + q < \\dim Z``.  The Hodge numbers of ``Z'`` are computed recursively
-(further ample line-bundle summands strip off the same way; with no summand
-left they are the Hodge numbers of the ambient space) and the determined
-values are injected into the computed rows ``p \\le \\lfloor d/2 \\rfloor``.
-
-Only attempted when undetermined entries remain below the middle total
-degree, since the recursive computation is not free.  Returns whether
-anything was injected.
+Write ``\\mathcal{E} = E' \\oplus A`` with ``A`` the sum of all ample summands.
+On the smooth intermediate zero locus ``Z' = Z(E')`` the restriction of ``A``
+is ample, so ``\\mathrm{h}^{p,q}(Z) = \\mathrm{h}^{p,q}(Z')`` for ``p + q < \\dim Z``.
+Compute ``Z'`` only if such entries remain unresolved. Return whether any
+determined values were injected.
 
 # Examples
 
@@ -909,28 +929,22 @@ function _lefschetz_inject!(M::Matrix{AffineExpr}, Z::ZeroLocus)
   ) || return false
 
   X = Z.ambient
-  comps = components(Z.defining_bundle)
-  i = findfirst(
-    c -> degree(c) == 1 &&
-         is_ample(CompletelyReducibleBundle(X, [c])),
-    comps,
-  )
-  i === nothing && return false
-
-  rest = comps[setdiff(eachindex(comps), i)]
-  H = if isempty(rest)
-    hodge_numbers(X)
-  else
-    hodge_numbers(zero_locus(CompletelyReducibleBundle(X, rest)))
+  # Global generation lets us take a general section with smooth
+  # intermediate zero locus. Keep every nonample summand with multiplicity.
+  E = defining_bundle(Z)
+  is_globally_generated(E) || return false
+  rest = filter(E.summands) do (component, _)
+    !is_ample(CompletelyReducibleBundle(X, [component]))
   end
+  length(rest) == length(E.summands) && return false
+  H = hodge_numbers(zero_locus(_bundle(X, rest)))
 
   changed = false
   for p in 0:half, q in 0:d
     p + q < d || continue
     v = H[p, q]
-    v isa AffineExpr && !is_determined(v) && continue
-    val = v isa AffineExpr ? v.constant : BigInt(v)
-    changed |= _inject_exact!(M, p + 1, q + 1, val)
+    is_determined(v) || continue
+    changed |= _inject_exact!(M, p + 1, q + 1, v.constant)
   end
   changed
 end

@@ -4667,6 +4667,40 @@ mdt(::Type{DT}, marked) where {DT<:DynkinType} = MarkedDynkinType(DT, marked)
   #  Lefschetz hyperplane injection  (issue #17)
   # ═══════════════════════════════════════════════════════════════════════════
 
+  @testset "Weak Lefschetz for ample vector bundles" begin
+    # In dimension zero and in the central bidegree the Euler characteristic
+    # gives the entire entry. There is no ambient contribution to subtract.
+    G = Gr(2, 4)
+    V = twist(dual(universal_subbundle(G)), 1)
+    @test hodge_numbers(zero_locus(V))[1, 1] == 5
+    @test hodge_numbers(zero_locus(2 * V))[0, 0] == 13
+
+    # A rank-three bundle on a flag with filtered cotangent bundle.
+    S = flag_variety(6, [1, 3])
+    X = zero_locus(E(S, [1, 0, 1, 1, 0]))
+    H = hodge_numbers(X)
+    @test all(is_determined, H)
+    @test H[3, 3] == H[5, 5] == 6
+    @test H[1, 7] == H[7, 1] == 1014
+    @test H[4, 4] == 1203642
+
+    # Cut out a cubic in the projective factor first. Its primitive
+    # cohomology survives restriction by the ample vector bundle.
+    for (D, k, b, h22, middle) in (("G2", 1, 3, 3, 17646), ("A4", 2, 4, 24, 86562))
+      Z = partial_flag_variety(D, k)
+      V = D == "G2" ? E(Z, [1, 1]) : E(Z, [0, 1, 1, 0])
+      W = external_tensor_product(V, line_bundle(projective_space(b + 1), 1))
+      cubic = line_bundle(variety(W), [0, 3])
+      @test is_ample(W) && !is_ample(cubic)
+      H = hodge_numbers(zero_locus(W + cubic))
+      @test all(is_determined, H)
+      @test H[2, 2] == h22
+      @test H[3, b] == middle
+      @test H[1, b - 1] == (b == 3 ? 5 : 1)
+      @test H == hodge_numbers(zero_locus(cubic + W))
+    end
+  end
+
   @testset "hodge_numbers: Lefschetz injection" begin
     # Z(Q^*(1) ⊕ O(1)) ⊂ Gr(2,8) is an ample divisor in Z(Q^*(1)), so
     # h^{p,q} agrees with the latter below the middle degree; this resolves

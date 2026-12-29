@@ -228,9 +228,12 @@ ranks and propagates constraints from:
 3. **Kodaira–Akizuki–Nakano vanishing**: for an ample line bundle twist,
    entries with ``p + q > \dim Z`` vanish (and dually for antiample twists)
 4. **Hodge symmetry** ``\mathrm{h}^{p,q} = \mathrm{h}^{q,p}`` for the untwisted diamond
-5. **Lefschetz**: when the defining bundle splits off an ample line bundle
-   ``\mathcal{L}``, the zero locus is an ample divisor in the zero locus of the
-   remaining summands and ``\mathrm{h}^{p,q}`` agrees below the middle degree
+5. **Weak Lefschetz** applies to the sum of all ample summands, of any rank.
+   For a globally generated defining bundle, take the smooth zero locus
+   of a general section of the remaining summands as the intermediate variety.
+   Restriction preserves Hodge numbers in degrees ``p+q < \dim Z``.
+   When the whole bundle is ample, only the middle degree remains to be
+   computed from the Euler characteristics of the cotangent powers.
 6. **Interval propagation**: every cohomology entry and every partial
    alternating sum of an exact sequence is a nonnegative integer (the
    latter equal the ranks of the maps in the sequence); propagating these
@@ -241,9 +244,8 @@ These constraints form a linear system that is solved by iterative
 substitution until a fixed point is reached; see
 [Hochschild cohomology of zero loci](@ref) below for the full algorithm.
 
-**Limits.**  All of the above are linear consequences of exactness on the
-ambient variety, and some Hodge diamonds are probably not determined by
-them.  The model cases are the hyperkähler fourfolds of Beauville–Donagi
+**Limits.** These constraints can leave free parameters.
+The model cases are the hyperkähler fourfolds of Beauville–Donagi
 (``Z(\mathrm{Sym}^3 \mathcal{U}^\vee) \subset \mathrm{Gr}(2,6)``) and
 Debarre–Voisin (``Z(\wedge^3 \mathcal{U}^\vee) \subset \mathrm{Gr}(6,10)``),
 where two parameters survive every constraint listed here.  The literature
